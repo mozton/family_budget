@@ -1,6 +1,6 @@
-import 'package:family_budget/features/accounts/data/models/account_isar_model.dart';
-import 'package:family_budget/features/categories/data/models/category_isar_model.dart';
-import 'package:family_budget/features/transactions/data/models/transaction_isar_model.dart';
+import 'package:family_budget/features/finance/accounts/data/models/account_isar_model.dart';
+import 'package:family_budget/features/finance/categories/data/models/category_isar_model.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -92,15 +92,15 @@ class ProfileScreen extends StatelessWidget {
                       await Isar.open(
                         [
                           CategoryIsarModelSchema,
-                          TransactionIsarModelSchema,
+                          // TransactionIsarModelSchema,
                           AccountIsarModelSchema,
                         ], // Aquí pones los schemas que generaste
                         directory: dir.path,
                       );
                   Future<void> clearSpecificData(Isar isar) async {
                     await isar.writeTxn(() async {
-                      await isar.transactionIsarModels
-                          .clear(); // Vacía transacciones
+                      // await isar.transactionIsarModels
+                      // .clear(); // Vacía transacciones
                       await isar.accountIsarModels.clear();
                       await isar.categoryIsarModels.clear(); // Vacía cuentas
                       // Aquí puedes decidir NO borrar categoryIsarModels para conservar tus categorías

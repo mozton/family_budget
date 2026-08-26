@@ -1,51 +1,41 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:family_budget/features/accounts/data/datasources/account_local_datasource_impl.dart';
+import 'package:family_budget/features/finance/accounts/data/datasources/account_local_datasource_impl.dart';
 
-import 'package:family_budget/features/accounts/data/datasources/account_remote_datasource_impl.dart';
-import 'package:family_budget/features/accounts/data/repositories/account_repository_impl.dart';
-import 'package:family_budget/features/accounts/domain/entities/account_entity.dart';
-import 'package:family_budget/features/accounts/domain/usecases/delete_account.dart';
-import 'package:family_budget/features/accounts/domain/usecases/get_accounts.dart';
-import 'package:family_budget/features/accounts/domain/usecases/save_account.dart';
-import 'package:family_budget/features/accounts/domain/usecases/update_account.dart';
-import 'package:family_budget/features/accounts/presentation/bloc/account_bloc.dart';
-import 'package:family_budget/features/accounts/presentation/bloc/account_event.dart';
-import 'package:family_budget/features/accounts/presentation/screens/edit_account_screen.dart';
-import 'package:family_budget/features/accounts/presentation/screens/new_account_screen.dart';
+import 'package:family_budget/features/finance/accounts/data/datasources/account_remote_datasource_impl.dart';
+import 'package:family_budget/features/finance/accounts/data/repositories/account_repository_impl.dart';
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
+import 'package:family_budget/features/finance/accounts/domain/usecases/delete_account.dart';
+import 'package:family_budget/features/finance/accounts/domain/usecases/get_accounts.dart';
+import 'package:family_budget/features/finance/accounts/domain/usecases/save_account.dart';
+import 'package:family_budget/features/finance/accounts/domain/usecases/update_account.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
+import 'package:family_budget/features/finance/accounts/presentation/screens/edit_account_screen.dart';
+import 'package:family_budget/features/finance/accounts/presentation/screens/new_account_screen.dart';
 
-import 'package:family_budget/features/categories/data/datasources/category_local_datasource_impl.dart';
-import 'package:family_budget/features/categories/data/datasources/category_remote_datasource_impl.dart';
-import 'package:family_budget/features/categories/data/repository/category_repository_imp.dart';
-import 'package:family_budget/features/categories/domain/usercases/get_category.dart';
-import 'package:family_budget/features/categories/domain/usercases/save_category.dart';
-import 'package:family_budget/features/categories/domain/usercases/delete_category.dart';
-import 'package:family_budget/features/categories/domain/entities/category_entity.dart';
-import 'package:family_budget/features/categories/domain/usercases/update_category.dart';
-import 'package:family_budget/features/categories/presentation/bloc/category_bloc.dart';
-import 'package:family_budget/features/categories/presentation/bloc/category_event.dart';
-import 'package:family_budget/features/categories/presentation/bloc/category_state.dart';
-import 'package:family_budget/features/transactions/data/repository/transaction_repository_impl.dart';
-import 'package:family_budget/features/transactions/data/datasources/transaction_remote_datasource_impl.dart';
-import 'package:family_budget/features/transactions/domiain/entities/transaction_entity.dart';
-import 'package:family_budget/features/transactions/domiain/usecases/get_transactions.dart';
-import 'package:family_budget/features/transactions/domiain/usecases/save_transaction.dart'
-    as trans;
-import 'package:family_budget/features/transactions/domiain/usecases/update_transaction.dart';
-import 'package:family_budget/features/transactions/domiain/usecases/delete_transaction.dart'
-    as trans_del;
-import 'package:family_budget/features/transactions/presentation/bloc/transaction_bloc.dart';
-import 'package:family_budget/features/categories/presentation/screens/new_category_screen.dart';
-import 'package:family_budget/features/categories/presentation/screens/edit_category_screen.dart';
-import 'package:family_budget/features/transactions/presentation/bloc/transaction_event.dart';
-import 'package:family_budget/features/categories/presentation/screens/budget_page.dart';
+import 'package:family_budget/features/finance/categories/data/datasources/category_local_datasource_impl.dart';
+import 'package:family_budget/features/finance/categories/data/datasources/category_remote_datasource_impl.dart';
+import 'package:family_budget/features/finance/categories/data/repository/category_repository_imp.dart';
+import 'package:family_budget/features/finance/categories/domain/usercases/get_category.dart';
+import 'package:family_budget/features/finance/categories/domain/usercases/save_category.dart';
+import 'package:family_budget/features/finance/categories/domain/usercases/delete_category.dart';
+import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
+import 'package:family_budget/features/finance/categories/domain/usercases/update_category.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
+
+import 'package:family_budget/features/finance/categories/presentation/screens/new_category_screen.dart';
+import 'package:family_budget/features/finance/categories/presentation/screens/edit_category_screen.dart';
+
+import 'package:family_budget/features/finance/categories/presentation/screens/budget_page.dart';
 import 'package:family_budget/features/dreams/dream_screen.dart';
 import 'package:family_budget/features/main_navigation/presentation/pages/dashboard_page.dart';
 import 'package:family_budget/features/main_navigation/presentation/pages/main_navigation_screen.dart';
-import 'package:family_budget/features/transactions/presentation/screens/edit_transaction_screen.dart';
-import 'package:family_budget/features/transactions/presentation/screens/new_entry_screen.dart';
+
 import 'package:family_budget/features/profile/presentation/pages/profile_screen.dart';
-import 'package:family_budget/features/transactions/presentation/screens/over_view_screen.dart';
-import 'package:family_budget/features/transactions/presentation/screens/transaction_screen.dart';
+import 'package:family_budget/features/finance/transactions/presentation/screens/over_view_screen.dart';
+import 'package:family_budget/features/finance/transactions/presentation/screens/transaction_screen.dart';
 import 'package:family_budget/firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -54,10 +44,9 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'package:path_provider/path_provider.dart'; // Necesario para Isar
 import 'package:isar/isar.dart';
-import 'package:family_budget/features/categories/data/models/category_isar_model.dart';
-import 'package:family_budget/features/transactions/data/models/transaction_isar_model.dart';
-import 'package:family_budget/features/accounts/data/models/account_isar_model.dart';
-import 'package:family_budget/features/transactions/data/datasources/transaction_local_datasource_impl.dart';
+import 'package:family_budget/features/finance/categories/data/models/category_isar_model.dart';
+
+import 'package:family_budget/features/finance/accounts/data/models/account_isar_model.dart';
 
 // ... (tus otros imports) ...
 
@@ -79,7 +68,7 @@ void main() async {
       await Isar.open(
         [
           CategoryIsarModelSchema,
-          TransactionIsarModelSchema,
+
           AccountIsarModelSchema,
         ], // Aquí pones los schemas que generaste
         directory: dir.path,
@@ -111,26 +100,6 @@ void main() async {
   final getCategoriesUseCase = GetCategories(categoryRepository);
   final deleteCategoryUseCase = DeleteCategory(categoryRepository);
   final updateCategoryUseCase = UpdateCategory(categoryRepository);
-
-  // (Inyección real de transacciones)
-  final transactionLocalDataSource = TransactionLocalDataSourceImpl(isar: isar);
-  final transactionRemoteDataSource = TransactionRemoteDataSourceImpl(
-    firestore: firestore,
-    fallbackVaultId: currentVaultId,
-    fallbackOwnerId: 'zamir_uid',
-  );
-
-  final transactionRepository = TransactionRepositoryImpl(
-    localDataSource: transactionLocalDataSource,
-    remoteDataSource: transactionRemoteDataSource,
-    vaultId: currentVaultId,
-  );
-  final saveTransactionUseCase = trans.SaveTransaction(transactionRepository);
-  final getTransactionsUseCase = GetTransactionsUsecase(transactionRepository);
-  final updateTransactionUseCase = UpdateTransaction(transactionRepository);
-  final deleteTransactionUseCase = trans_del.DeleteTransactionUseCase(
-    transactionRepository,
-  );
 
   // Inyección de dependencias - Accounts
   final accountLocalDataSource = AccountLocalDataSourceImpl(isar: isar);
@@ -168,16 +137,6 @@ void main() async {
             deleteAccountUseCase: deleteAccountUseCase,
           )..add(LoadAccountsEvent()),
         ),
-        BlocProvider(
-          create: (_) => TransactionBloc(
-            saveTransactionUseCase,
-            getTransactionsUseCase,
-            updateTransactionUseCase,
-            deleteTransactionUseCase,
-            updateAccountUseCase,
-            updateCategoryUseCase,
-          )..add(GetTransactionsEvent()),
-        ),
       ],
       child: const MyApp(),
     ),
@@ -211,12 +170,7 @@ class MyApp extends StatelessWidget {
               ModalRoute.of(context)!.settings.arguments as CategoryEntity;
           return EditCategoryScreen(category: category);
         },
-        '/edit_transaction': (context) {
-          final transaction =
-              ModalRoute.of(context)!.settings.arguments as TransactionEntity;
 
-          return EditTransactionScreen(transaction: transaction);
-        },
         '/history': (context) => const DashBoardPage(),
         '/dreams': (context) => const DreamsScreen(),
         '/profile': (context) => const ProfileScreen(),

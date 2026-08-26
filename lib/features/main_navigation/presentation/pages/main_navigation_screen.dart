@@ -1,6 +1,6 @@
 import 'package:family_budget/features/dreams/dream_screen.dart';
 
-import 'package:family_budget/features/transactions/presentation/screens/home_screen.dart';
+import 'package:family_budget/features/finance/transactions/presentation/screens/home_screen.dart';
 import 'package:family_budget/features/main_navigation/presentation/pages/dashboard_page.dart';
 import 'package:family_budget/features/profile/presentation/pages/profile_screen.dart';
 import 'package:flutter/material.dart';

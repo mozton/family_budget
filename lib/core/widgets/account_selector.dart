@@ -1,8 +1,8 @@
-import 'package:family_budget/features/accounts/domain/entities/account_entity.dart';
-import 'package:family_budget/features/accounts/presentation/bloc/account_bloc.dart';
-import 'package:family_budget/features/accounts/presentation/bloc/account_state.dart';
-import 'package:family_budget/features/accounts/presentation/widgets/account_item.dart';
-import 'package:family_budget/features/categories/presentation/widgets/add_category_button.dart';
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_state.dart';
+import 'package:family_budget/features/finance/accounts/presentation/widgets/account_item.dart';
+import 'package:family_budget/features/finance/categories/presentation/widgets/add_category_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 

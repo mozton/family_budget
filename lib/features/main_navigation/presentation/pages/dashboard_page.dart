@@ -1,7 +1,7 @@
 import 'package:family_budget/features/main_navigation/presentation/widgets/overview.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:family_budget/features/categories/presentation/screens/budget_page.dart';
+import 'package:family_budget/features/finance/categories/presentation/screens/budget_page.dart';
 
 class DashBoardPage extends StatelessWidget {
   const DashBoardPage({super.key});
