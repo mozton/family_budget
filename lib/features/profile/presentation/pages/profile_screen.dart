@@ -1,11 +1,6 @@
-import 'package:family_budget/features/finance/accounts/data/models/account_isar_model.dart';
-import 'package:family_budget/features/finance/categories/data/models/category_isar_model.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:isar/isar.dart';
-import 'package:path_provider/path_provider.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -86,28 +81,10 @@ class ProfileScreen extends StatelessWidget {
               // Reset Database
               GestureDetector(
                 onTap: () async {
-                  final dir = await getApplicationDocumentsDirectory();
-                  final isar =
-                      Isar.getInstance() ??
-                      await Isar.open(
-                        [
-                          CategoryIsarModelSchema,
-                          // TransactionIsarModelSchema,
-                          AccountIsarModelSchema,
-                        ], // Aquí pones los schemas que generaste
-                        directory: dir.path,
-                      );
-                  Future<void> clearSpecificData(Isar isar) async {
-                    await isar.writeTxn(() async {
-                      // await isar.transactionIsarModels
-                      // .clear(); // Vacía transacciones
-                      await isar.accountIsarModels.clear();
-                      await isar.categoryIsarModels.clear(); // Vacía cuentas
-                      // Aquí puedes decidir NO borrar categoryIsarModels para conservar tus categorías
-                    });
-                  }
-
-                  clearSpecificData(isar);
+                  // TODO: Implement Drift reset database
+                  // final db = AppDatabase();
+                  // await db.delete(db.accounts).go();
+                  // await db.delete(db.categories).go();
                 },
                 child: Container(
                   width: double.infinity,

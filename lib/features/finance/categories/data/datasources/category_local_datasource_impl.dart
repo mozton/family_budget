@@ -1,70 +1,58 @@
+import 'package:drift/drift.dart';
+import 'package:family_budget/core/database/app_database.dart';
 import 'package:family_budget/features/finance/categories/data/datasources/category_local_datasource.dart';
-import 'package:family_budget/features/finance/categories/data/models/category_isar_model.dart';
-import 'package:isar/isar.dart';
+import 'package:family_budget/features/finance/categories/data/models/category_drift_mapper.dart';
+import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 
 class CategoryLocalDataSourceImpl implements CategoryLocalDataSource {
-  final Isar isar;
+  final AppDatabase database;
 
-  CategoryLocalDataSourceImpl({required this.isar});
+  CategoryLocalDataSourceImpl({required this.database});
 
   @override
-  Future<List<CategoryIsarModel>> getCategories() async {
-    return await isar.categoryIsarModels.where().findAll();
+  Future<List<CategoryEntity>> getCategories() async {
+    final list = await database.select(database.categories).get();
+    return list.map((e) => e.toEntity()).toList();
   }
 
   @override
   Future<void> deleteCategory(String id) async {
-    final isarId = int.tryParse(id);
-    if (isarId != null) {
-      await isar.writeTxn(() async {
-        await isar.categoryIsarModels.delete(isarId);
-      });
+    final parsedId = int.tryParse(id);
+    if (parsedId != null) {
+      await (database.delete(database.categories)..where((t) => t.id.equals(parsedId))).go();
     } else {
-      // Si no es un ID numérico, tal vez es un remoteId o un nombre
-      var category = await isar.categoryIsarModels
-          .filter()
-          .remoteIdEqualTo(id)
-          .findFirst();
-
-      // Si no se encontró por remoteId, buscamos por nombre
-      category ??= await isar.categoryIsarModels
-          .filter()
-          .nameEqualTo(id)
-          .findFirst();
-
-      if (category != null) {
-        await isar.writeTxn(() async {
-          await isar.categoryIsarModels.delete(category!.id);
-        });
-      }
+      await (database.delete(database.categories)..where((t) => t.remoteId.equals(id))).go();
     }
   }
 
   @override
-  Future<CategoryIsarModel> getCategory(String id) async {
-    final isarId = int.tryParse(id);
-    if (isarId != null) {
-      return await isar.categoryIsarModels.get(isarId) ?? CategoryIsarModel();
+  Future<CategoryEntity?> getCategory(String id) async {
+    final parsedId = int.tryParse(id);
+    CategoryData? categoryData;
+    if (parsedId != null) {
+      categoryData = await (database.select(database.categories)..where((t) => t.id.equals(parsedId))).getSingleOrNull();
+    } else {
+      categoryData = await (database.select(database.categories)..where((t) => t.remoteId.equals(id))).getSingleOrNull();
     }
-    return await isar.categoryIsarModels
-            .filter()
-            .remoteIdEqualTo(id)
-            .findFirst() ??
-        CategoryIsarModel();
+    return categoryData?.toEntity();
   }
 
   @override
-  Future<void> saveCategory(CategoryIsarModel category) async {
-    await isar.writeTxn(() async {
-      await isar.categoryIsarModels.put(category);
-    });
+  Future<void> saveCategory(CategoryEntity category) async {
+    await database.into(database.categories).insert(
+          category.toCompanion(),
+          mode: InsertMode.insertOrReplace,
+        );
   }
 
   @override
-  Future<CategoryIsarModel> updateCategory(CategoryIsarModel category) async {
-    await isar.writeTxn(() async {
-      await isar.categoryIsarModels.put(category);
-    });
+  Future<CategoryEntity> updateCategory(CategoryEntity category) async {
+    final parsedId = int.tryParse(category.id);
+    if (parsedId != null) {
+      await (database.update(database.categories)..where((t) => t.id.equals(parsedId))).write(category.toCompanion());
+    } else {
+      await (database.update(database.categories)..where((t) => t.remoteId.equals(category.remoteId))).write(category.toCompanion());
+    }
     return category;
   }
 }

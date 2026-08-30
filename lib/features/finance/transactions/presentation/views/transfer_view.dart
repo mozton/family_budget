@@ -7,7 +7,7 @@ import 'package:family_budget/features/finance/accounts/presentation/bloc/accoun
 import 'package:family_budget/features/finance/accounts/presentation/utils/account_dialogs.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
-import 'package:family_budget/features/finance/transactions/domiain/entities/transaction_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
 
 import 'package:family_budget/features/finance/transactions/presentation/widgets/generic_button.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';

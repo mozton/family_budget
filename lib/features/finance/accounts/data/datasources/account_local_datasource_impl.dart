@@ -1,51 +1,47 @@
+import 'package:drift/drift.dart';
+import 'package:family_budget/core/database/app_database.dart';
 import 'package:family_budget/features/finance/accounts/data/datasources/account_local_datasource.dart';
-import 'package:family_budget/features/finance/accounts/data/models/account_isar_model.dart';
-import 'package:isar/isar.dart';
+import 'package:family_budget/features/finance/accounts/data/models/account_drift_mapper.dart';
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 
 class AccountLocalDataSourceImpl implements AccountLocalDataSource {
-  final Isar isar;
+  final AppDatabase database;
 
-  AccountLocalDataSourceImpl({required this.isar});
+  AccountLocalDataSourceImpl({required this.database});
 
   @override
-  Future<void> saveAccount(AccountIsarModel account) async {
-    await isar.writeTxn(() async {
-      await isar.accountIsarModels.put(account);
-    });
+  Future<void> saveAccount(AccountEntity account) async {
+    await database.into(database.accounts).insert(
+          account.toCompanion(),
+          mode: InsertMode.insertOrReplace,
+        );
   }
 
   @override
-  Future<void> updateAccount(AccountIsarModel account) async {
-    await isar.writeTxn(() async {
-      final existingAccount = await isar.accountIsarModels
-          .filter()
-          .remoteIdEqualTo(account.remoteId)
-          .findFirst();
-
-      if (existingAccount != null) {
-        account.id = existingAccount
-            .id; // Mantener el ID local para que actúe como un UPDATE
-      }
-      await isar.accountIsarModels.put(account);
-    });
+  Future<void> updateAccount(AccountEntity account) async {
+    // If the account entity has an ID, we update it.
+    // Otherwise, we update based on remoteId.
+    final parsedId = int.tryParse(account.id);
+    if (parsedId != null) {
+      await (database.update(database.accounts)..where((t) => t.id.equals(parsedId))).write(account.toCompanion());
+    } else {
+      await (database.update(database.accounts)..where((t) => t.remoteId.equals(account.remoteId))).write(account.toCompanion());
+    }
   }
 
   @override
-  Future<List<AccountIsarModel>> getAccounts() async {
-    return await isar.accountIsarModels.where().findAll();
+  Future<List<AccountEntity>> getAccounts() async {
+    final accountList = await database.select(database.accounts).get();
+    return accountList.map((e) => e.toEntity()).toList();
   }
 
   @override
   Future<void> deleteAccount(String id) async {
-    final existingAccount = await isar.accountIsarModels
-        .filter()
-        .remoteIdEqualTo(id)
-        .findFirst();
-
-    if (existingAccount != null) {
-      await isar.writeTxn(() async {
-        await isar.accountIsarModels.delete(existingAccount.id);
-      });
+    final parsedId = int.tryParse(id);
+    if (parsedId != null) {
+      await (database.delete(database.accounts)..where((t) => t.id.equals(parsedId))).go();
+    } else {
+      await (database.delete(database.accounts)..where((t) => t.remoteId.equals(id))).go();
     }
   }
 }

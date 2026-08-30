@@ -36,8 +36,6 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_bloc: ^9.1.1
   equatable: ^2.0.8
-  isar: ^3.1.0+1
-  isar_flutter_libs: ^3.1.0+1
   google_ml_kit: ^0.21.0
   google_fonts: ^8.0.2
   bloc: ^9.2.0
@@ -51,6 +49,8 @@ dependencies:
   firebase_core: ^4.10.0
   cloud_firestore: ^6.4.1
   flutter_dotenv: ^5.2.1
+  drift: ^2.24.0
+  sqlite3_flutter_libs: ^0.6.0+eol
 
 dev_dependencies:
   flutter_test:
@@ -62,8 +62,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  isar_generator: ^3.1.0+1
-  build_runner: ^2.4.13
+  build_runner: ^2.4.8
+  drift_dev: ^2.24.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

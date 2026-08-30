@@ -42,11 +42,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-import 'package:path_provider/path_provider.dart'; // Necesario para Isar
-import 'package:isar/isar.dart';
-import 'package:family_budget/features/finance/categories/data/models/category_isar_model.dart';
-
-import 'package:family_budget/features/finance/accounts/data/models/account_isar_model.dart';
+import 'package:family_budget/core/database/app_database.dart';
 
 // ... (tus otros imports) ...
 
@@ -61,22 +57,11 @@ void main() async {
 
   final firestore = FirebaseFirestore.instance;
 
-  // 2. INICIALIZAR ISAR (La base de datos real)
-  final dir = await getApplicationDocumentsDirectory();
-  final isar =
-      Isar.getInstance() ??
-      await Isar.open(
-        [
-          CategoryIsarModelSchema,
+  // 2. INICIALIZAR APP DATABASE (Drift)
+  final appDatabase = AppDatabase();
 
-          AccountIsarModelSchema,
-        ], // Aquí pones los schemas que generaste
-        directory: dir.path,
-      );
-
-  // 3. INYECTAR DATA SOURCE (Pasamos la instancia de Isar)
-  // Aquí usamos la implementación (Impl), no la interfaz.
-  final categoryLocalDataSource = CategoryLocalDataSourceImpl(isar: isar);
+  // 3. INYECTAR DATA SOURCE (Pasamos la instancia de Drift)
+  final categoryLocalDataSource = CategoryLocalDataSourceImpl(database: appDatabase);
 
   // ⚠️ TODO: reemplazar este vaultId hardcodeado con el vault real del usuario
   // cuando implementes el login (e.g. traerlo de SharedPreferences o del AuthBloc).
@@ -102,7 +87,7 @@ void main() async {
   final updateCategoryUseCase = UpdateCategory(categoryRepository);
 
   // Inyección de dependencias - Accounts
-  final accountLocalDataSource = AccountLocalDataSourceImpl(isar: isar);
+  final accountLocalDataSource = AccountLocalDataSourceImpl(database: appDatabase);
   final accountRemoteDataSource = AccountRemoteDataSourceImpl(
     firestore: firestore,
   );

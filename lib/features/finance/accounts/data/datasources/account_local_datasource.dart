@@ -1,8 +1,8 @@
-import 'package:family_budget/features/finance/accounts/data/models/account_isar_model.dart';
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 
 abstract class AccountLocalDataSource {
-  Future<void> saveAccount(AccountIsarModel account);
-  Future<List<AccountIsarModel>> getAccounts();
+  Future<void> saveAccount(AccountEntity account);
+  Future<List<AccountEntity>> getAccounts();
   Future<void> deleteAccount(String id);
-  Future<void> updateAccount(AccountIsarModel account);
+  Future<void> updateAccount(AccountEntity account);
 }

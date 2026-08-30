@@ -13,6 +13,7 @@ class CategoryItem extends StatelessWidget {
   final Color color;
   final bool isSelected;
   final double amount; // 💡 1. Nueva propiedad para el monto
+  final double budget;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -22,6 +23,7 @@ class CategoryItem extends StatelessWidget {
     required this.type,
     required this.color,
     required this.isSelected,
+    required this.budget,
     this.amount =
         0.0, // 💡 2. Valor inicial en 0.0 para no romper tu código actual
     this.onTap,
@@ -96,7 +98,7 @@ class CategoryItem extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
-                "\$${NumberFormat("#,##0", "en_US").format(amount)}",
+                "\$${NumberFormat("#,##0", "en_US").format(budget)}",
                 style: GoogleFonts.quicksand(
                   fontSize: 7, // Letra un poco más pequeña que el título
                   fontWeight: FontWeight.w700,

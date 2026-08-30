@@ -1,7 +1,5 @@
 import 'package:family_budget/features/finance/categories/data/datasources/category_local_datasource.dart';
 import 'package:family_budget/features/finance/categories/data/datasources/category_remote_datasource.dart';
-import 'package:family_budget/features/finance/categories/data/models/category_isar_model.dart';
-import 'package:family_budget/features/finance/categories/data/models/category_mapper.dart';
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:family_budget/features/finance/categories/domain/repositories/category_reposiroty.dart';
 import 'package:flutter/foundation.dart';
@@ -33,9 +31,8 @@ class CategoryRepositoryImpl implements CategoryRepository {
           .getCategoriesByVault(vaultId);
 
       for (final remoteCategory in remoteCategories) {
-        final isarModel = remoteCategory.toIsarModel();
-        // saveCategory usa put() → hace upsert automáticamente por índice único de remoteId
-        await categoryLocalDataSource.saveCategory(isarModel);
+        // saveCategory usa put() o insertOrReplace en Drift
+        await categoryLocalDataSource.saveCategory(remoteCategory);
       }
 
       debugPrint(
@@ -48,9 +45,8 @@ class CategoryRepositoryImpl implements CategoryRepository {
       );
     }
 
-    // 2. Leer siempre desde Isar (fuente de verdad local)
-    final localModels = await categoryLocalDataSource.getCategories();
-    return localModels.map((model) => model.toEntity()).toList();
+    // 2. Leer siempre desde caché local (fuente de verdad local)
+    return await categoryLocalDataSource.getCategories();
   }
 
   // ---------------------------------------------------------------------------
@@ -60,7 +56,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
   @override
   Future<void> saveCategory(CategoryEntity category) async {
     // 1. Persistir en local
-    await categoryLocalDataSource.saveCategory(category.toIsarModel());
+    await categoryLocalDataSource.saveCategory(category);
 
     // 2. Publicar en Firestore para que los demás miembros del vault lo vean
     try {
@@ -86,10 +82,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
   @override
   Future<CategoryEntity> updateCategory(CategoryEntity category) async {
     // 1. Actualizar en local
-    final updatedModel = await categoryLocalDataSource.updateCategory(
-      category.toIsarModel(),
-    );
-    final updatedEntity = (updatedModel as CategoryIsarModel).toEntity();
+    final updatedEntity = await categoryLocalDataSource.updateCategory(category);
 
     // 2. Propagar actualización al vault en Firestore
     try {

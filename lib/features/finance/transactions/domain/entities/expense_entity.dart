@@ -1,0 +1,55 @@
+import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
+
+import 'transaction_entity.dart';
+
+/// Representa un gasto.
+///
+/// Un gasto:
+/// - Sale de una cuenta.
+/// - Pertenece a una categoría de tipo expense.
+class ExpenseEntity extends TransactionEntity {
+  final String accountId;
+  final String categoryId;
+
+  const ExpenseEntity({
+    required super.id,
+    required super.remoteId,
+    required super.amount,
+    required super.note,
+    required super.date,
+    required super.isPrivate,
+    required super.ownerId,
+    super.vaultId,
+    required this.accountId,
+    required this.categoryId,
+  });
+
+  CategoryType get categoryType => CategoryType.expense;
+
+  @override
+  ExpenseEntity copyWith({
+    String? id,
+    String? remoteId,
+    double? amount,
+    String? note,
+    DateTime? date,
+    bool? isPrivate,
+    String? ownerId,
+    String? vaultId,
+    String? accountId,
+    String? categoryId,
+  }) {
+    return ExpenseEntity(
+      id: id ?? this.id,
+      remoteId: remoteId ?? this.remoteId,
+      amount: amount ?? this.amount,
+      note: note ?? this.note,
+      date: date ?? this.date,
+      isPrivate: isPrivate ?? this.isPrivate,
+      ownerId: ownerId ?? this.ownerId,
+      vaultId: vaultId ?? this.vaultId,
+      accountId: accountId ?? this.accountId,
+      categoryId: categoryId ?? this.categoryId,
+    );
+  }
+}

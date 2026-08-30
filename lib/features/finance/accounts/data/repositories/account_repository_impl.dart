@@ -1,6 +1,5 @@
 import 'package:family_budget/features/finance/accounts/data/datasources/account_local_datasource.dart';
 import 'package:family_budget/features/finance/accounts/data/datasources/account_remote_datasource.dart';
-import 'package:family_budget/features/finance/accounts/data/models/account_isar_mapper.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:family_budget/features/finance/accounts/domain/repositories/account_repository.dart';
 
@@ -15,9 +14,8 @@ class AccountRepositoryImpl implements AccountRepository {
 
   @override
   Future<void> saveAccount(AccountEntity account) async {
-    // 1. Guardamos localmente (Isar) para que la UI reaccione rápido
-    final accountIsarModel = account.toIsarModel();
-    await localDataSource.saveAccount(accountIsarModel);
+    // 1. Guardamos localmente (Drift) para que la UI reaccione rápido
+    await localDataSource.saveAccount(account);
 
     // 2. Intentamos subir a Firebase en segundo plano
     try {
@@ -35,22 +33,20 @@ class AccountRepositoryImpl implements AccountRepository {
     try {
       final remoteAccounts = await remoteDataSource.getAccounts();
       for (var acc in remoteAccounts) {
-        await localDataSource.saveAccount(acc.toIsarModel());
+        await localDataSource.saveAccount(acc);
       }
     } catch (e) {
       print("No se pudo sincronizar de Firebase (trabajando offline): $e");
     }
 
     // 2. Siempre devolvemos lo que hay en la base local (Es la fuente de la verdad)
-    final accountModels = await localDataSource.getAccounts();
-    return accountModels.map((model) => model.toEntity()).toList();
+    return await localDataSource.getAccounts();
   }
 
   @override
   Future<void> updateAccount(AccountEntity account) async {
-    // 1. Actualizamos localmente (Isar)
-    final accountIsarModel = account.toIsarModel();
-    await localDataSource.updateAccount(accountIsarModel);
+    // 1. Actualizamos localmente (Drift)
+    await localDataSource.updateAccount(account);
 
     // 2. Actualizamos en Firebase en segundo plano
     try {
