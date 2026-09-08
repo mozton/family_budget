@@ -24,6 +24,7 @@ class IncomeEntity extends TransactionEntity {
     required this.categoryId,
   });
 
+  @override
   CategoryType get categoryType => CategoryType.income;
 
   @override

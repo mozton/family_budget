@@ -12,6 +12,8 @@ import 'package:family_budget/features/finance/categories/presentation/bloc/cate
 import 'package:family_budget/features/finance/categories/presentation/utils/categories_dialogs.dart';
 
 import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
 
 import 'package:family_budget/features/finance/transactions/presentation/widgets/generic_button.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
@@ -129,30 +131,20 @@ class _IncomeViewState extends State<IncomeView> {
                 AnimatedGenericButton(
                   label: 'Registrar Ingreso', // o Gasto
                   onPressed: () {
-                    // final amount =
-                    //     double.tryParse(amountController.text) ?? 0.0;
-
-                    // context.read<TransactionBloc>().add(
-                    //   AddIncomeEvent(
-                    //     amount: amount,
-                    //     note: noteController.text,
-                    //     date: dateTime,
-                    //     isPrivate: isPrivate,
-                    //     icon: selectedCategory!.icon,
-                    //     color: selectedCategory!.color ?? Colors.orange,
-                    //     category: selectedCategory!,
-                    //     account: selectedAccount!,
-                    //     vaultId: 'vault_12345',
-                    //   ),
-                    // );
-                    // Future.delayed(const Duration(milliseconds: 150), () {
-                    //   if (context.mounted) {
-                    //     context.read<AccountBloc>().add(LoadAccountsEvent());
-                    //     context.read<CategoryBloc>().add(LoadCategoriesEvent());
-                    //   }
-                    // });
-                    // _resetData(context);
-                    Navigator.pop(context);
+                    final amount = double.tryParse(amountController.text);
+                    context.read<TransactionBloc>().add(
+                      AddIncomeEvent(
+                        amount: amount ?? 0,
+                        note: noteController.text,
+                        date: dateTime,
+                        isPrivate: isPrivate,
+                        icon: selectedCategory!.icon,
+                        color: selectedCategory!.color ?? Colors.green,
+                        category: selectedCategory!,
+                        account: selectedAccount!,
+                        vaultId: 0,
+                      ),
+                    );
                   },
                   colors: const [Color(0xFFA18CD1), Color(0xFFFBC2EB)],
                 ),

@@ -1,7 +1,12 @@
+import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
 import 'package:family_budget/features/finance/transactions/domain/repositories/transaction_repository.dart';
 
-class CreateExpenseUsecase {
+class CreateExpenseUseCase {
   final TransactionRepository repository;
 
-  CreateExpenseUsecase({required this.repository});
+  CreateExpenseUseCase(this.repository);
+
+  Future<void> call(ExpenseEntity expense) async {
+    return await repository.save(expense);
+  }
 }

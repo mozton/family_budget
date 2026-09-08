@@ -2,7 +2,6 @@ import 'package:family_budget/features/finance/categories/data/datasources/categ
 import 'package:family_budget/features/finance/categories/data/datasources/category_remote_datasource.dart';
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:family_budget/features/finance/categories/domain/repositories/category_reposiroty.dart';
-import 'package:flutter/foundation.dart';
 
 class CategoryRepositoryImpl implements CategoryRepository {
   final CategoryLocalDataSource categoryLocalDataSource;
@@ -26,24 +25,24 @@ class CategoryRepositoryImpl implements CategoryRepository {
   Future<List<CategoryEntity>> getCategories() async {
     // 1. Intentar traer las categorías remotas del vault compartido
     //    y sincronizarlas en Isar (upsert por remoteId).
-    try {
-      final remoteCategories = await categoryRemoteDatasource
-          .getCategoriesByVault(vaultId);
+    // try {
+    //   final remoteCategories = await categoryRemoteDatasource
+    //       .getCategoriesByVault(vaultId);
 
-      for (final remoteCategory in remoteCategories) {
-        // saveCategory usa put() o insertOrReplace en Drift
-        await categoryLocalDataSource.saveCategory(remoteCategory);
-      }
+    //   for (final remoteCategory in remoteCategories) {
+    // saveCategory usa put() o insertOrReplace en Drift
+    // await categoryLocalDataSource.saveCategory(remoteCategory);
+    //   }
 
-      debugPrint(
-        '🔄 Sync: ${remoteCategories.length} categorías sincronizadas desde Firestore',
-      );
-    } catch (e) {
-      // Si Firestore no está disponible (offline), usamos el caché local sin problema
-      debugPrint(
-        '⚠️ No se pudo sincronizar desde Firestore, usando caché local: $e',
-      );
-    }
+    //   debugPrint(
+    //     '🔄 Sync: ${remoteCategories.length} categorías sincronizadas desde Firestore',
+    //   );
+    // } catch (e) {
+    //   // Si Firestore no está disponible (offline), usamos el caché local sin problema
+    //   debugPrint(
+    //     '⚠️ No se pudo sincronizar desde Firestore, usando caché local: $e',
+    //   );
+    // }
 
     // 2. Leer siempre desde caché local (fuente de verdad local)
     return await categoryLocalDataSource.getCategories();
@@ -59,11 +58,11 @@ class CategoryRepositoryImpl implements CategoryRepository {
     await categoryLocalDataSource.saveCategory(category);
 
     // 2. Publicar en Firestore para que los demás miembros del vault lo vean
-    try {
-      await categoryRemoteDatasource.saveCategory(category);
-    } catch (e) {
-      debugPrint('⚠️ Error al publicar saveCategory en Firestore: $e');
-    }
+    // try {
+    //   await categoryRemoteDatasource.saveCategory(category);
+    // } catch (e) {
+    //   debugPrint('⚠️ Error al publicar saveCategory en Firestore: $e');
+    // }
   }
 
   @override
@@ -72,24 +71,26 @@ class CategoryRepositoryImpl implements CategoryRepository {
     await categoryLocalDataSource.deleteCategory(id);
 
     // 2. Eliminar en Firestore
-    try {
-      await categoryRemoteDatasource.deleteCategory(id);
-    } catch (e) {
-      debugPrint('⚠️ Error al eliminar deleteCategory en Firestore: $e');
-    }
+    // try {
+    //   await categoryRemoteDatasource.deleteCategory(id);
+    // } catch (e) {
+    //   debugPrint('⚠️ Error al eliminar deleteCategory en Firestore: $e');
+    // }
   }
 
   @override
   Future<CategoryEntity> updateCategory(CategoryEntity category) async {
     // 1. Actualizar en local
-    final updatedEntity = await categoryLocalDataSource.updateCategory(category);
+    final updatedEntity = await categoryLocalDataSource.updateCategory(
+      category,
+    );
 
     // 2. Propagar actualización al vault en Firestore
-    try {
-      await categoryRemoteDatasource.updateCategory(updatedEntity);
-    } catch (e) {
-      debugPrint('⚠️ Error al propagar updateCategory a Firestore: $e');
-    }
+    // try {
+    //   await categoryRemoteDatasource.updateCategory(updatedEntity);
+    // } catch (e) {
+    //   debugPrint('⚠️ Error al propagar updateCategory a Firestore: $e');
+    // }
 
     return updatedEntity;
   }

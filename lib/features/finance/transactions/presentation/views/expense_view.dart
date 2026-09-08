@@ -2,7 +2,6 @@ import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
 import 'package:family_budget/core/widgets/date_time_picker.dart';
 import 'package:family_budget/core/widgets/account_selector.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
-
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
 import 'package:family_budget/features/finance/accounts/presentation/utils/account_dialogs.dart';
@@ -12,7 +11,8 @@ import 'package:family_budget/features/finance/categories/presentation/bloc/cate
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
 import 'package:family_budget/features/finance/categories/presentation/utils/categories_dialogs.dart';
 import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';
-
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/generic_button.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
 import 'package:family_budget/core/widgets/selection_title.dart';
@@ -33,7 +33,6 @@ class _ExpenseViewState extends State<ExpenseView> {
   DateTime dateTime = DateTime.now();
   bool isPrivate = false;
 
-  // Estado local — persiste entre rebuilds del widget
   AccountEntity? selectedAccount;
   CategoryEntity? selectedCategory;
 
@@ -48,17 +47,17 @@ class _ExpenseViewState extends State<ExpenseView> {
     });
   }
 
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
   @override
   void dispose() {
     amountController.dispose();
     noteController.dispose();
     super.dispose();
-  }
-
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.red),
-    );
   }
 
   @override
@@ -86,11 +85,8 @@ class _ExpenseViewState extends State<ExpenseView> {
                   onAccountSelected: (account) {
                     setState(() => selectedAccount = account);
                   },
-
                   onLongPress: (account) {
-                    setState(() {
-                      selectedAccount = account;
-                    });
+                    setState(() => selectedAccount = account);
                     showAccountOptionsDialog(context, account);
                   },
                 ),
@@ -106,9 +102,7 @@ class _ExpenseViewState extends State<ExpenseView> {
                     setState(() => selectedCategory = category);
                   },
                   onLongPress: (CategoryEntity category) {
-                    setState(() {
-                      selectedCategory = category;
-                    });
+                    setState(() => selectedCategory = category);
                     showCategoryOptionsDialog(context, category);
                   },
                 ),
@@ -144,12 +138,10 @@ class _ExpenseViewState extends State<ExpenseView> {
                       _showError('Por favor selecciona una categoría');
                       return;
                     }
-
                     if (selectedAccount == null) {
                       _showError('Por favor selecciona la cuenta');
                       return;
                     }
-
                     final amount =
                         double.tryParse(amountController.text) ?? 0.0;
                     if (amount <= 0) {
@@ -157,25 +149,27 @@ class _ExpenseViewState extends State<ExpenseView> {
                       return;
                     }
 
-                    // context.read<TransactionBloc>().add(
-                    //   AddExpenseEvent(
-                    //     amount: amount,
-                    //     note: noteController.text,
-                    //     date: dateTime,
-                    //     icon: selectedCategory!.icon,
-                    //     color: selectedCategory!.color ?? Colors.orange,
-                    //     isPrivate: isPrivate,
-                    //     category: selectedCategory!,
-                    //     account: selectedAccount!,
-                    //     vaultId: 'vault_12345',
-                    //   ),
-                    // );
+                    context.read<TransactionBloc>().add(
+                      AddExpenseEvent(
+                        amount: amount,
+                        note: noteController.text,
+                        date: dateTime,
+                        isPrivate: isPrivate,
+                        icon: selectedCategory!.icon,
+                        color: selectedCategory!.color ?? Colors.orange,
+                        category: selectedCategory!,
+                        account: selectedAccount!,
+                        vaultId: 0,
+                      ),
+                    );
+
                     Future.delayed(const Duration(milliseconds: 150), () {
                       if (context.mounted) {
                         context.read<AccountBloc>().add(LoadAccountsEvent());
                         context.read<CategoryBloc>().add(LoadCategoriesEvent());
                       }
                     });
+
                     _resetData(context);
                     Navigator.pop(context);
                   },

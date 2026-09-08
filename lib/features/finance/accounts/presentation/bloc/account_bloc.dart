@@ -52,7 +52,6 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
   ) async {
     emit(state.copyWith(isLoading: true, error: null));
     try {
-      // 🔑 Inyectamos el UUID antes de guardar para soporte Offline-First
       final accountToSave = AccountEntity(
         id: event.account.id,
         remoteId: const Uuid().v4(), // Generamos el ID Global aquí

@@ -36,7 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_bloc: ^9.1.1
   equatable: ^2.0.8
-  google_ml_kit: ^0.21.0
+  google_ml_kit: ^0.22.0
   google_fonts: ^8.0.2
   bloc: ^9.2.0
   path_provider: ^2.1.5
@@ -48,8 +48,10 @@ dependencies:
   audioplayers: ^6.7.0
   firebase_core: ^4.10.0
   cloud_firestore: ^6.4.1
-  flutter_dotenv: ^5.2.1
+  flutter_dotenv: ^6.0.1
+  path: ^1.9.0
   drift: ^2.24.0
+  sqlite3: 2.6.0
   sqlite3_flutter_libs: ^0.6.0+eol
 
 dev_dependencies:

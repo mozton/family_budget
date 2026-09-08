@@ -6,10 +6,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:family_budget/features/finance/accounts/data/models/account_table.dart';
 import 'package:family_budget/features/finance/categories/data/models/category_table.dart';
+import 'package:family_budget/features/finance/transactions/data/models/transaction_table.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [Accounts, Categories])
+@DriftDatabase(tables: [Accounts, Categories, Transactions])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 

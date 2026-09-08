@@ -18,7 +18,7 @@ void showAccountOptionsDialog(BuildContext context, AccountEntity account) {
           Navigator.pushNamed(context, '/edit_account', arguments: account);
         },
         onDelete: () {
-          Navigator.pop(dialogContext); // Cerramos el diálogo antes de borrar
+          // Navigator.pop(dialogContext); // Cerramos el diálogo antes de borrar
           context.read<AccountBloc>().add(DeleteAccountEvent(account.id));
         },
       );

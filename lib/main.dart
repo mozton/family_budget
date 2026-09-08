@@ -43,6 +43,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'package:family_budget/core/database/app_database.dart';
+import 'package:family_budget/features/finance/transactions/data/datasources/transaction_local_datasource_impl.dart';
+import 'package:family_budget/features/finance/transactions/data/datasources/transaction_remote_datasource_impl.dart';
+import 'package:family_budget/features/finance/transactions/data/repositories/transaction_repository_impl.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/get_transactions.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/delete_transaction.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/update_transaction.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/create_expense.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/create_income.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/create_transfer.dart';
 
 // ... (tus otros imports) ...
 
@@ -99,6 +108,18 @@ void main() async {
   final saveAccountUseCase = SaveAccountUseCase(accountRepository);
   final updateAccountUseCase = UpdateAccountUseCase(accountRepository);
   final deleteAccountUseCase = DeleteAccountUseCase(accountRepository);
+
+  // Inyección de dependencias - Transactions
+  final transactionLocalDataSource = TransactionLocalDataSourceImpl(database: appDatabase);
+  final transactionRemoteDataSource = TransactionRemoteDatasourceImpl();
+  final transactionRepository = TransactionRepositoryImpl(localDataSource: transactionLocalDataSource);
+  
+  final getTransactionsUseCase = GetTransactionsUseCase(transactionRepository);
+  final deleteTransactionUseCase = DeleteTransactionUseCase(transactionRepository);
+  final updateTransactionUseCase = UpdateTransactionUseCase(transactionRepository);
+  final createExpenseUseCase = CreateExpenseUseCase(transactionRepository);
+  final createIncomeUseCase = CreateIncomeUseCase(transactionRepository);
+  final createTransferUseCase = CreateTransferUseCase(transactionRepository);
 
   // 6. CORRER LA APP
   runApp(

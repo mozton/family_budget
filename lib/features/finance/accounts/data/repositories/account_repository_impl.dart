@@ -18,26 +18,26 @@ class AccountRepositoryImpl implements AccountRepository {
     await localDataSource.saveAccount(account);
 
     // 2. Intentamos subir a Firebase en segundo plano
-    try {
-      // CORRECCIÓN: Usamos el método que definimos en el RemoteDataSource
-      await remoteDataSource.saveAccountToCloud(account);
-    } catch (e) {
-      print("Error subiendo cuenta a Firebase: $e");
-    }
+    //   try {
+    //     // CORRECCIÓN: Usamos el método que definimos en el RemoteDataSource
+    //     await remoteDataSource.saveAccountToCloud(account);
+    //   } catch (e) {
+    //     print("Error subiendo cuenta a Firebase: $e");
+    //   }
   }
 
   @override
   Future<List<AccountEntity>> getAccounts() async {
     // 1. Opcional pero Recomendado: Sincronización silenciosa
     // Intentamos traer de Firebase y guardar en local por si es una instalación nueva
-    try {
-      final remoteAccounts = await remoteDataSource.getAccounts();
-      for (var acc in remoteAccounts) {
-        await localDataSource.saveAccount(acc);
-      }
-    } catch (e) {
-      print("No se pudo sincronizar de Firebase (trabajando offline): $e");
-    }
+    // try {
+    // final remoteAccounts = await remoteDataSource.getAccounts();
+    // for (var acc in remoteAccounts) {
+    // await localDataSource.saveAccount(acc);
+    // }
+    // } catch (e) {
+    //   print("No se pudo sincronizar de Firebase (trabajando offline): $e");
+    // }
 
     // 2. Siempre devolvemos lo que hay en la base local (Es la fuente de la verdad)
     return await localDataSource.getAccounts();
@@ -48,13 +48,13 @@ class AccountRepositoryImpl implements AccountRepository {
     // 1. Actualizamos localmente (Drift)
     await localDataSource.updateAccount(account);
 
-    // 2. Actualizamos en Firebase en segundo plano
-    try {
-      // CORRECCIÓN: Usamos el método de update
-      await remoteDataSource.updateAccount(account);
-    } catch (e) {
-      print("Error actualizando cuenta en Firebase: $e");
-    }
+    // // 2. Actualizamos en Firebase en segundo plano
+    // try {
+    //   // CORRECCIÓN: Usamos el método de update
+    //   await remoteDataSource.updateAccount(account);
+    // } catch (e) {
+    //   print("Error actualizando cuenta en Firebase: $e");
+    // }
   }
 
   @override
@@ -63,10 +63,10 @@ class AccountRepositoryImpl implements AccountRepository {
     await localDataSource.deleteAccount(id);
 
     // 2. ACTUALIZADO: Eliminamos de Firebase
-    try {
-      await remoteDataSource.deleteAccount(id);
-    } catch (e) {
-      print("Error eliminando cuenta en Firebase: $e");
-    }
+    // try {
+    //   await remoteDataSource.deleteAccount(id);
+    // } catch (e) {
+    //   print("Error eliminando cuenta en Firebase: $e");
+    // }
   }
 }

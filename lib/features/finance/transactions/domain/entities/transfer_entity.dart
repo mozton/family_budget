@@ -2,12 +2,6 @@ import 'package:family_budget/features/finance/categories/domain/entities/catego
 
 import 'transaction_entity.dart';
 
-/// Representa una transferencia entre dos cuentas.
-///
-/// Una transferencia:
-/// - Sale de una cuenta.
-/// - Entra en otra cuenta.
-/// - No utiliza una categoría.
 class TransferEntity extends TransactionEntity {
   final String fromAccountId;
   final String toAccountId;

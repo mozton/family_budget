@@ -11,21 +11,22 @@ class AccountLocalDataSourceImpl implements AccountLocalDataSource {
 
   @override
   Future<void> saveAccount(AccountEntity account) async {
-    await database.into(database.accounts).insert(
-          account.toCompanion(),
-          mode: InsertMode.insertOrReplace,
-        );
+    await database
+        .into(database.accounts)
+        .insert(account.toCompanion(), mode: InsertMode.insertOrReplace);
   }
 
   @override
   Future<void> updateAccount(AccountEntity account) async {
-    // If the account entity has an ID, we update it.
-    // Otherwise, we update based on remoteId.
     final parsedId = int.tryParse(account.id);
     if (parsedId != null) {
-      await (database.update(database.accounts)..where((t) => t.id.equals(parsedId))).write(account.toCompanion());
+      await (database.update(
+        database.accounts,
+      )..where((t) => t.id.equals(parsedId))).write(account.toCompanion());
     } else {
-      await (database.update(database.accounts)..where((t) => t.remoteId.equals(account.remoteId))).write(account.toCompanion());
+      await (database.update(database.accounts)
+            ..where((t) => t.remoteId.equals(account.remoteId)))
+          .write(account.toCompanion());
     }
   }
 
@@ -35,13 +36,25 @@ class AccountLocalDataSourceImpl implements AccountLocalDataSource {
     return accountList.map((e) => e.toEntity()).toList();
   }
 
+  // En lugar de get()
+  Stream<List<AccountEntity>> watchAccounts() {
+    return database
+        .select(database.accounts)
+        .watch()
+        .map((list) => list.map((e) => e.toEntity()).toList());
+  }
+
   @override
   Future<void> deleteAccount(String id) async {
     final parsedId = int.tryParse(id);
     if (parsedId != null) {
-      await (database.delete(database.accounts)..where((t) => t.id.equals(parsedId))).go();
+      await (database.delete(
+        database.accounts,
+      )..where((t) => t.id.equals(parsedId))).go();
     } else {
-      await (database.delete(database.accounts)..where((t) => t.remoteId.equals(id))).go();
+      await (database.delete(
+        database.accounts,
+      )..where((t) => t.remoteId.equals(id))).go();
     }
   }
 }

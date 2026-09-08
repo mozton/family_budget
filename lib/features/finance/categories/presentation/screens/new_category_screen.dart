@@ -5,7 +5,6 @@ import 'package:family_budget/features/finance/transactions/presentation/widgets
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
-import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
