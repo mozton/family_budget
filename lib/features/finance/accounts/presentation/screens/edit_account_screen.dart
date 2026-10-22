@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/amount_parser.dart';
 import 'package:family_budget/core/widgets/color_picker.dart';
 import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
@@ -23,11 +24,12 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
   late TextEditingController _nameController;
   late TextEditingController _balanceController;
   Color? _color;
-  AccountType _currentSelectedType = AccountType.bank;
+  late AccountType _currentSelectedType;
 
   @override
   void initState() {
     super.initState();
+    _currentSelectedType = widget.account.type;
     _nameController = TextEditingController(text: widget.account.name);
     _balanceController = TextEditingController(
       text: widget.account.balance.toString(),
@@ -117,7 +119,10 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                     label: 'Saldo / Balance Inicial',
                     hint: '\$0.00',
                     controller: _balanceController,
-                    keyboardType: TextInputType.numberWithOptions(),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      signed: true,
+                      decimal: true,
+                    ),
                   ),
                   SizedBox(height: 15),
                   SizedBox(
@@ -125,17 +130,28 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                     height: 60,
                     child: ElevatedButton(
                       onPressed: () {
+                        final name = _nameController.text.trim();
+                        if (name.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Escribe un nombre para la cuenta'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                          return;
+                        }
+
                         final updateAccount = AccountEntity(
                           id: widget.account.id,
                           remoteId: widget.account.remoteId,
-                          name: _nameController.text,
+                          name: name,
                           icon: widget.account.icon,
                           color: _color ?? widget.account.color,
                           type: _currentSelectedType,
-                          balance:
-                              double.tryParse(_balanceController.text) ?? 0,
+                          balance: parseAmount(_balanceController.text),
                           isPrivate: widget.account.isPrivate,
                           ownerId: widget.account.ownerId,
+                          vaultId: widget.account.vaultId,
                         );
 
                         context.read<AccountBloc>().add(

@@ -6,9 +6,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
   final TransactionLocalDataSource localDataSource;
   // TODO: Add TransactionRemoteDataSource when ready
 
-  TransactionRepositoryImpl({
-    required this.localDataSource,
-  });
+  TransactionRepositoryImpl({required this.localDataSource});
 
   @override
   Future<void> save(TransactionEntity transaction) async {

@@ -1,3 +1,4 @@
+import 'package:family_budget/features/finance/transactions/presentation/screens/movements_view.dart';
 import 'package:family_budget/features/main_navigation/presentation/widgets/overview.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -12,7 +13,7 @@ class DashBoardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         backgroundColor: background,
         appBar: AppBar(
@@ -49,7 +50,7 @@ class DashBoardPage extends StatelessWidget {
                   fontSize: 14,
                 ),
                 tabs: const [
-                  // Tab(text: "Movimientos"),
+                  Tab(text: "Movimientos"),
                   Tab(text: "Presupuesto"),
                   Tab(text: 'OverView'),
                 ],
@@ -58,10 +59,7 @@ class DashBoardPage extends StatelessWidget {
           ),
         ),
         body: const TabBarView(
-          children: [
-            // MovementsView(),
-            BudgetPage(), AccountsOverviewWidget(),
-          ],
+          children: [MovementsView(), BudgetPage(), AccountsOverviewWidget()],
         ),
       ),
     );

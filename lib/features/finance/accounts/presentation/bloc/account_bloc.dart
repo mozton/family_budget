@@ -54,7 +54,11 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     try {
       final accountToSave = AccountEntity(
         id: event.account.id,
-        remoteId: const Uuid().v4(), // Generamos el ID Global aquí
+        // Conservamos el remoteId generado por la pantalla; solo creamos uno
+        // nuevo si por alguna razón llegó vacío.
+        remoteId: event.account.remoteId.isNotEmpty
+            ? event.account.remoteId
+            : const Uuid().v4(),
         name: event.account.name,
         type: event.account.type,
         balance: event.account.balance,
@@ -62,6 +66,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
         ownerId: event.account.ownerId,
         icon: event.account.icon,
         color: event.account.color,
+        vaultId: event.account.vaultId,
       );
 
       await saveAccountUseCase.call(accountToSave);

@@ -14,8 +14,25 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
+  /// Constructor para pruebas: permite inyectar una base en memoria.
+  AppDatabase.forTesting(super.executor);
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) async {
+      await migrator.createAll();
+    },
+    onUpgrade: (migrator, from, to) async {
+      // v1 solo tenía Accounts y Categories. La tabla Transactions se agregó
+      // después, así que en instalaciones existentes hay que crearla aquí.
+      if (from < 2) {
+        await migrator.createTable(transactions);
+      }
+    },
+  );
 }
 
 LazyDatabase _openConnection() {

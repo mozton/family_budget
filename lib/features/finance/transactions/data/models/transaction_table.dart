@@ -19,5 +19,4 @@ class Transactions extends Table {
   TextColumn get fromAccountId => text().nullable()();
   TextColumn get toAccountId => text().nullable()();
   TextColumn get categoryId => text().nullable()();
-
 }

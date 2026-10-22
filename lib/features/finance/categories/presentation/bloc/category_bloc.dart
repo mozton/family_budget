@@ -6,6 +6,7 @@ import 'package:family_budget/features/finance/categories/domain/usercases/updat
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:uuid/uuid.dart';
 
 class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
   final SaveCategory usecaseSave;
@@ -33,11 +34,14 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
         name: newName,
         icon: newIcon,
         color: newColor,
-        type: CategoryType.values.firstWhere((e) => e.name == newType),
+        type: CategoryType.values.firstWhere(
+          (e) => e.name == newType,
+          orElse: () => CategoryType.expense,
+        ),
         currentAmount: newCurrentAmount,
         targetAmount: newEstimate,
-        id: 'temp_user_id',
-        remoteId: newRemoteId,
+        id: '', // Drift asigna el id local autoincremental.
+        remoteId: newRemoteId.isNotEmpty ? newRemoteId : const Uuid().v4(),
         vaultId: newVault,
       );
       await usecaseSave.saveCategory(newCategory);

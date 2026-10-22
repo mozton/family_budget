@@ -1,462 +1,378 @@
-// import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
-// import 'package:family_budget/core/widgets/date_time_picker.dart';
-// import 'package:family_budget/core/widgets/account_selector.dart';
-// import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
-// import 'package:family_budget/features/finance/accounts/presentation/utils/account_dialogs.dart';
+import 'package:family_budget/core/utils/amount_parser.dart';
+import 'package:family_budget/core/widgets/account_selector.dart';
+import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
+import 'package:family_budget/core/widgets/date_time_picker.dart';
+import 'package:family_budget/core/widgets/selection_title.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
+import 'package:family_budget/features/finance/accounts/presentation/utils/account_dialogs.dart';
+import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
+import 'package:family_budget/features/finance/categories/presentation/utils/categories_dialogs.dart';
+import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/income_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_state.dart';
+import 'package:family_budget/features/finance/transactions/presentation/widgets/generic_button.dart';
+import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
+import 'package:family_budget/features/finance/transactions/presentation/widgets/textfield_amount_input.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-// import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart'
-//     hide CategoryType;
-// import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart'
-//     as category_entity;
-// import 'package:family_budget/features/finance/categories/presentation/utils/categories_dialogs.dart';
-// import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';
+class EditTransactionScreen extends StatefulWidget {
+  final TransactionEntity transaction;
 
-// import 'package:family_budget/features/finance/transactions/domiain/entities/transaction_entity.dart';
-// import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
-// import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
-// import 'package:family_budget/features/finance/transactions/presentation/widgets/generic_button.dart';
-// import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
-// import 'package:family_budget/core/widgets/selection_title.dart';
-// import 'package:family_budget/features/finance/transactions/presentation/widgets/textfield_amount_input.dart';
+  const EditTransactionScreen({super.key, required this.transaction});
 
-// import 'package:flutter/material.dart';
-// import 'package:flutter_bloc/flutter_bloc.dart';
-// import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
-// import 'package:google_fonts/google_fonts.dart';
+  @override
+  State<EditTransactionScreen> createState() => _EditTransactionScreenState();
+}
 
-// class EditTransactionScreen extends StatefulWidget {
-//   final TransactionEntity transaction;
+class _EditTransactionScreenState extends State<EditTransactionScreen> {
+  late final TextEditingController _amountController;
+  late final TextEditingController _noteController;
+  late DateTime _date;
+  late bool _isPrivate;
 
-//   const EditTransactionScreen({super.key, required this.transaction});
+  String? _accountId;
+  String? _categoryId;
+  String? _fromAccountId;
+  String? _toAccountId;
 
-//   @override
-//   State<EditTransactionScreen> createState() => _EditTransactionScreenState();
-// }
+  bool _saving = false;
+  int _mutationAtSave = 0;
 
-// class _EditTransactionScreenState extends State<EditTransactionScreen>
-//     with SingleTickerProviderStateMixin {
-//   late TabController _tabController;
+  @override
+  void initState() {
+    super.initState();
+    final transaction = widget.transaction;
+    _amountController = TextEditingController(
+      text: transaction.amount.toStringAsFixed(2),
+    );
+    _noteController = TextEditingController(text: transaction.note);
+    _date = transaction.date;
+    _isPrivate = transaction.isPrivate;
 
-//   late TextEditingController amountController;
-//   late TextEditingController noteController;
-//   late DateTime dateTime;
-//   late bool isPrivate;
-//   AccountEntity? selectedAccount;
-//   AccountEntity? toAccount;
-//   CategoryEntity? selectedCategory;
+    if (transaction is ExpenseEntity) {
+      _accountId = transaction.accountId;
+      _categoryId = transaction.categoryId;
+    } else if (transaction is IncomeEntity) {
+      _accountId = transaction.accountId;
+      _categoryId = transaction.categoryId;
+    } else if (transaction is TransferEntity) {
+      _fromAccountId = transaction.fromAccountId;
+      _toAccountId = transaction.toAccountId;
+    }
+  }
 
-//   @override
-//   void initState() {
-//     super.initState();
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
 
-//     int initialIndex = 0;
-//     if (widget.transaction.transactionType == TransactionType.income) {
-//       initialIndex = 1;
-//     } else if (widget.transaction.transactionType == TransactionType.transfer) {
-//       initialIndex = 2;
-//     }
+  bool get _isTransfer => widget.transaction is TransferEntity;
 
-//     _tabController = TabController(
-//       length: 3,
-//       vsync: this,
-//       initialIndex: initialIndex,
-//     );
+  String get _title {
+    if (widget.transaction is ExpenseEntity) {
+      return 'Editar Gasto';
+    }
+    if (widget.transaction is IncomeEntity) {
+      return 'Editar Ingreso';
+    }
+    return 'Editar Transferencia';
+  }
 
-//     amountController = TextEditingController(
-//       text: widget.transaction.amount.toString(),
-//     );
-//     noteController = TextEditingController(text: widget.transaction.note);
-//     dateTime = widget.transaction.date;
-//     isPrivate = widget.transaction.isPrivate;
-//     selectedAccount = widget.transaction.account;
-//     toAccount = widget.transaction.toAccount;
-//     selectedCategory = widget.transaction.category;
-//   }
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: const Color(0xFFEF4444),
+      ),
+    );
+  }
 
-//   @override
-//   void dispose() {
-//     _tabController.dispose();
-//     amountController.dispose();
-//     noteController.dispose();
-//     super.dispose();
-//   }
+  void _save() {
+    final amount = parseAmount(_amountController.text);
+    if (amount <= 0) {
+      _showError('El monto debe ser mayor a cero');
+      return;
+    }
 
-//   void _showError(String message) {
-//     ScaffoldMessenger.of(context).showSnackBar(
-//       SnackBar(content: Text(message), backgroundColor: Colors.red),
-//     );
-//   }
+    final transaction = widget.transaction;
+    TransactionEntity updated;
 
-//   // void _updateTransaction(TransactionType type) {
-//   //   if (type == TransactionType.expense || type == TransactionType.income) {
-//   //     if (selectedCategory == null) {
-//   //       _showError('Por favor selecciona una categoría');
-//   //       return;
-//   //     }
-//   //     if (selectedAccount == null) {
-//   //       _showError('Por favor selecciona la cuenta');
-//   //       return;
-//   //     }
-//   //   } else if (type == TransactionType.transfer) {
-//   //     if (selectedAccount == null) {
-//   //       _showError('Selecciona la cuenta de origen');
-//   //       return;
-//   //     }
-//   //     if (toAccount == null) {
-//   //       _showError('Selecciona la cuenta de destino');
-//   //       return;
-//   //     }
-//   //     if (selectedAccount!.id == toAccount!.id) {
-//   //       _showError('Origen y destino no pueden ser la misma cuenta');
-//   //       return;
-//   //     }
-//   //   }
+    if (transaction is ExpenseEntity) {
+      if (_accountId == null || _accountId!.isEmpty) {
+        _showError('Selecciona la cuenta');
+        return;
+      }
+      if (_categoryId == null || _categoryId!.isEmpty) {
+        _showError('Selecciona la categoría');
+        return;
+      }
+      updated = ExpenseEntity(
+        id: transaction.id,
+        remoteId: transaction.remoteId,
+        amount: amount,
+        note: _noteController.text.trim(),
+        date: _date,
+        isPrivate: _isPrivate,
+        ownerId: transaction.ownerId,
+        vaultId: transaction.vaultId,
+        accountId: _accountId!,
+        categoryId: _categoryId!,
+      );
+    } else if (transaction is IncomeEntity) {
+      if (_accountId == null || _accountId!.isEmpty) {
+        _showError('Selecciona la cuenta');
+        return;
+      }
+      if (_categoryId == null || _categoryId!.isEmpty) {
+        _showError('Selecciona la categoría');
+        return;
+      }
+      updated = IncomeEntity(
+        id: transaction.id,
+        remoteId: transaction.remoteId,
+        amount: amount,
+        note: _noteController.text.trim(),
+        date: _date,
+        isPrivate: _isPrivate,
+        ownerId: transaction.ownerId,
+        vaultId: transaction.vaultId,
+        accountId: _accountId!,
+        categoryId: _categoryId!,
+      );
+    } else if (transaction is TransferEntity) {
+      if (_fromAccountId == null || _fromAccountId!.isEmpty) {
+        _showError('Selecciona la cuenta de origen');
+        return;
+      }
+      if (_toAccountId == null || _toAccountId!.isEmpty) {
+        _showError('Selecciona la cuenta de destino');
+        return;
+      }
+      if (_fromAccountId == _toAccountId) {
+        _showError('Origen y destino no pueden ser la misma cuenta');
+        return;
+      }
+      updated = TransferEntity(
+        id: transaction.id,
+        remoteId: transaction.remoteId,
+        amount: amount,
+        note: _noteController.text.trim(),
+        date: _date,
+        isPrivate: _isPrivate,
+        ownerId: transaction.ownerId,
+        vaultId: transaction.vaultId,
+        fromAccountId: _fromAccountId!,
+        toAccountId: _toAccountId!,
+      );
+    } else {
+      _showError('Tipo de movimiento no soportado');
+      return;
+    }
 
-//   //   final amount = double.tryParse(amountController.text) ?? 0.0;
-//   //   if (amount <= 0) {
-//   //     _showError('El monto debe ser mayor a cero');
-//   //     return;
-//   //   }
+    _mutationAtSave = context.read<TransactionBloc>().state.mutationCount;
+    setState(() => _saving = true);
+    context.read<TransactionBloc>().add(UpdateTransactionEvent(updated));
+  }
 
-//     // final updatedTransaction = TransactionEntity(
-//     //   id: widget.transaction.id,
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<TransactionBloc, TransactionState>(
+      listenWhen: (previous, current) =>
+          previous.mutationCount != current.mutationCount ||
+          previous.errorMessage != current.errorMessage,
+      listener: (context, state) {
+        if (state.errorMessage != null) {
+          if (_saving) {
+            setState(() => _saving = false);
+          }
+          _showError(state.errorMessage!);
+          return;
+        }
 
-//     //   remoteId: widget.transaction.remoteId,
-//     //   amount: amount,
-//     //   note: noteController.text,
-//     //   date: dateTime,
-//     //   isPrivate: isPrivate,
-//     //   ownerId: widget.transaction.ownerId,
-//     //   transactionType: type,
-//     //   category: type == TransactionType.transfer ? null : selectedCategory,
-//     //   categoryId: type == TransactionType.transfer
-//     //       ? ''
-//     //       : (selectedCategory?.id ?? ''),
-//     //   account: selectedAccount,
-//     //   accountId: selectedAccount?.id ?? '',
-//     //   toAccount: type == TransactionType.transfer ? toAccount : null,
-//     //   toAccountId: type == TransactionType.transfer
-//     //       ? (toAccount?.id ?? '')
-//     //       : '',
-//     //   vaultId: widget.transaction.vaultId,
-//     //   categoryName: '',
-//     //   accountName: '',
-//     //   iconCode: '',
-//     //   colorHex: null,
-//     // );
+        if (state.isLoading) {
+          return;
+        }
 
-//     // context.read<TransactionBloc>().add(
-//     //   UpdateTransactionEvent(updatedTransaction),
-//     // );
+        if (_saving && state.mutationCount > _mutationAtSave) {
+          context.read<AccountBloc>().add(LoadAccountsEvent());
+          context.read<CategoryBloc>().add(LoadCategoriesEvent());
+          setState(() => _saving = false);
+          Navigator.pop(context);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFFDFBFF),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(TablerIcons.arrow_back, color: Colors.grey),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: Text(
+            _title,
+            style: GoogleFonts.quicksand(
+              color: const Color(0xFF1F2937),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          centerTitle: true,
+        ),
+        body: GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            child: Column(
+              children: [
+                TextfieldAmountInput(
+                  color: _isTransfer
+                      ? const Color(0xFF3B82F6)
+                      : widget.transaction is IncomeEntity
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFFF87171),
+                  controller: _amountController,
+                ),
+                const SizedBox(height: 20),
+                ..._buildSelectionFields(context),
+                CustomLabeledTextField(
+                  label: 'Nota / Descripción',
+                  hint: '¿En qué lo usaste?',
+                  controller: _noteController,
+                ),
+                const SizedBox(height: 15),
+                DateTimePicker(
+                  selectedDate: _date,
+                  onDateSelected: (date) => setState(() => _date = date),
+                ),
+                const SizedBox(height: 15),
+                PrivateToggle(
+                  isPrivate: _isPrivate,
+                  onPrivateChanged: (value) =>
+                      setState(() => _isPrivate = value),
+                ),
+                const SizedBox(height: 20),
+                AnimatedGenericButton(
+                  label: 'Guardar Cambios',
+                  onPressed: _save,
+                  colors: const [Color(0xFFA18CD1), Color(0xFFFBC2EB)],
+                  isLoading: _saving,
+                ),
+                const SizedBox(height: 40),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-//     Navigator.pop(context);
-//   }
+  List<Widget> _buildSelectionFields(BuildContext context) {
+    final transaction = widget.transaction;
 
-//   @override
-//   Widget build(BuildContext context) {
-//     return Scaffold(
-//       backgroundColor: const Color(0xFFFDFBFF),
-//       appBar: AppBar(
-//         backgroundColor: Colors.transparent,
-//         elevation: 0,
-//         leading: IconButton(
-//           icon: const Icon(TablerIcons.arrow_back, color: Colors.grey),
-//           onPressed: () => Navigator.pop(context),
-//         ),
-//         title: Text(
-//           'Editar Transacción',
-//           style: GoogleFonts.quicksand(
-//             color: const Color(0xFF1F2937),
-//             fontWeight: FontWeight.bold,
-//           ),
-//         ),
-//         centerTitle: true,
-//       ),
-//       body: Column(
-//         children: [
-//           AnimatedContainer(
-//             duration: const Duration(microseconds: 0),
-//             margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-//             padding: const EdgeInsets.all(4),
-//             decoration: BoxDecoration(
-//               color: Colors.grey[200],
-//               borderRadius: BorderRadius.circular(20),
-//             ),
-//             child: TabBar(
-//               controller: _tabController,
-//               dividerColor: Colors.transparent,
-//               indicatorSize: TabBarIndicatorSize.tab,
-//               indicator: BoxDecoration(
-//                 color: Colors.white,
-//                 borderRadius: BorderRadius.circular(16),
-//                 boxShadow: [
-//                   BoxShadow(
-//                     color: Colors.black.withValues(alpha: 0.05),
-//                     blurRadius: 5,
-//                   ),
-//                 ],
-//               ),
-//               labelColor: Colors.black,
-//               unselectedLabelColor: Colors.grey[500],
-//               labelStyle: GoogleFonts.quicksand(
-//                 fontWeight: FontWeight.bold,
-//                 fontSize: 13,
-//               ),
-//               tabs: const [
-//                 Tab(text: 'Gasto'),
-//                 Tab(text: 'Ingreso'),
-//                 Tab(text: 'Transferir'),
-//               ],
-//             ),
-//           ),
-//           Expanded(
-//             child: TabBarView(
-//               controller: _tabController,
-//               children: [
-//                 _buildExpenseTab(),
-//                 _buildIncomeTab(),
-//                 _buildTransferTab(),
-//               ],
-//             ),
-//           ),
-//         ],
-//       ),
-//     );
-//   }
+    if (transaction is TransferEntity) {
+      return [
+        const SelectionTitle(title: 'Transferir desde'),
+        const SizedBox(height: 10),
+        AccountSelector(
+          selectedAccountId: _fromAccountId,
+          onAccountSelected: (account) {
+            setState(() => _fromAccountId = account.id);
+          },
+          onLongPress: (account) {
+            setState(() => _fromAccountId = account.id);
+            showAccountOptionsDialog(context, account);
+          },
+        ),
+        const SizedBox(height: 16),
+        const SelectionTitle(title: 'Transferir a'),
+        const SizedBox(height: 10),
+        AccountSelector(
+          selectedAccountId: _toAccountId,
+          onAccountSelected: (account) {
+            setState(() => _toAccountId = account.id);
+          },
+          onLongPress: (account) {
+            setState(() => _toAccountId = account.id);
+            showAccountOptionsDialog(context, account);
+          },
+        ),
+        const SizedBox(height: 20),
+      ];
+    }
 
-//   Widget _buildExpenseTab() {
-//     return GestureDetector(
-//       onTap: () => FocusScope.of(context).unfocus(),
-//       child: SingleChildScrollView(
-//         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-//         child: Column(
-//           children: [
-//             TextfieldAmountInput(
-//               color: const Color(0xFFF87171),
-//               controller: amountController,
-//             ),
-//             const SizedBox(height: 20),
+    if (transaction is ExpenseEntity) {
+      return [
+        const SelectionTitle(title: 'Cuenta (con la que pagaste)'),
+        const SizedBox(height: 10),
+        AccountSelector(
+          selectedAccountId: _accountId,
+          onAccountSelected: (account) {
+            setState(() => _accountId = account.id);
+          },
+          onLongPress: (account) {
+            setState(() => _accountId = account.id);
+            showAccountOptionsDialog(context, account);
+          },
+        ),
+        const SizedBox(height: 20),
+        const SelectionTitle(title: 'Categoría'),
+        const SizedBox(height: 10),
+        CategorySelector(
+          type: CategoryType.expense,
+          selectedCategoryId: _categoryId,
+          onCategorySelected: (category) {
+            setState(() => _categoryId = category.id);
+          },
+          onLongPress: (category) {
+            setState(() => _categoryId = category.id);
+            showCategoryOptionsDialog(context, category);
+          },
+        ),
+        const SizedBox(height: 20),
+      ];
+    }
 
-//             const SelectionTitle(title: 'CUENTA (con que pagaste)'),
-//             const SizedBox(height: 10),
-//             AccountSelector(
-//               selectedAccountId: selectedAccount?.id,
-//               onAccountSelected: (account) {
-//                 setState(() => selectedAccount = account);
-//               },
-//               onLongPress: (account) {
-//                 setState(() {
-//                   selectedAccount = account;
-//                 });
-//                 showAccountOptionsDialog(context, account);
-//               },
-//             ),
-//             const SizedBox(height: 20),
-
-//             const SelectionTitle(title: 'CATEGORÍA'),
-//             const SizedBox(height: 10),
-//             CategorySelector(
-//               type: category_entity.CategoryType.expense,
-//               selectedCategoryId: selectedCategory?.id,
-//               onCategorySelected: (category) {
-//                 setState(() => selectedCategory = category);
-//               },
-//               onLongPress: (CategoryEntity category) {
-//                 setState(() {
-//                   selectedCategory = category;
-//                 });
-//                 showCategoryOptionsDialog(context, category);
-//               },
-//             ),
-//             const SizedBox(height: 15),
-
-//             CustomLabeledTextField(
-//               label: 'Nota / Descripción',
-//               hint: '¿En qué lo usaste?',
-//               controller: noteController,
-//             ),
-//             const SizedBox(height: 15),
-
-//             DateTimePicker(
-//               selectedDate: dateTime,
-//               onDateSelected: (date) => setState(() => dateTime = date),
-//             ),
-//             const SizedBox(height: 10),
-
-//             PrivateToggle(
-//               isPrivate: isPrivate,
-//               onPrivateChanged: (v) => setState(() => isPrivate = v),
-//             ),
-//             const SizedBox(height: 20),
-
-//             AnimatedGenericButton(
-//               label: 'Guardar Cambios',
-//               onPressed: () => _updateTransaction(TransactionType.expense),
-//               colors: const [Color(0xFFA18CD1), Color(0xFFFBC2EB)],
-//               type: TransactionType.expense,
-//             ),
-//             const SizedBox(height: 40),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-
-//   Widget _buildIncomeTab() {
-//     return GestureDetector(
-//       onTap: () => FocusScope.of(context).unfocus(),
-//       child: SingleChildScrollView(
-//         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-//         child: Column(
-//           children: [
-//             TextfieldAmountInput(
-//               color: const Color(0xFF10B981),
-//               controller: amountController,
-//             ),
-//             const SizedBox(height: 15),
-
-//             const SelectionTitle(title: 'CATEGORÍA'),
-//             const SizedBox(height: 10),
-//             CategorySelector(
-//               type: category_entity.CategoryType.income,
-//               selectedCategoryId: selectedCategory?.id,
-//               onCategorySelected: (category) {
-//                 setState(() => selectedCategory = category);
-//               },
-//               onLongPress: (CategoryEntity category) {
-//                 setState(() {
-//                   selectedCategory = category;
-//                 });
-//                 showCategoryOptionsDialog(context, category);
-//               },
-//             ),
-//             const SizedBox(height: 10),
-
-//             const SelectionTitle(title: 'CUENTA (donde ingreso)'),
-//             AccountSelector(
-//               selectedAccountId: selectedAccount?.id,
-//               onAccountSelected: (account) {
-//                 setState(() => selectedAccount = account);
-//               },
-//               onLongPress: (account) {
-//                 setState(() {
-//                   selectedAccount = account;
-//                 });
-//                 showAccountOptionsDialog(context, account);
-//               },
-//             ),
-//             const SizedBox(height: 25),
-
-//             CustomLabeledTextField(
-//               label: "Nota / Descripción",
-//               hint: "¿En qué lo usaste?",
-//               controller: noteController,
-//             ),
-//             const SizedBox(height: 15),
-
-//             DateTimePicker(
-//               selectedDate: dateTime,
-//               onDateSelected: (date) => setState(() => dateTime = date),
-//             ),
-//             const SizedBox(height: 15),
-
-//             PrivateToggle(
-//               isPrivate: isPrivate,
-//               onPrivateChanged: (v) => setState(() => isPrivate = v),
-//             ),
-//             const SizedBox(height: 15),
-
-//             AnimatedGenericButton(
-//               type: TransactionType.income,
-//               label: 'Guardar Cambios',
-//               onPressed: () => _updateTransaction(TransactionType.income),
-//               colors: const [Color(0xFFA18CD1), Color(0xFFFBC2EB)],
-//             ),
-//             const SizedBox(height: 40),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-
-//   Widget _buildTransferTab() {
-//     return GestureDetector(
-//       onTap: () => FocusScope.of(context).unfocus(),
-//       child: SingleChildScrollView(
-//         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-//         child: Column(
-//           children: [
-//             TextfieldAmountInput(
-//               color: const Color(0xFF3B82F6),
-//               controller: amountController,
-//             ),
-//             const SizedBox(height: 20),
-
-//             const SelectionTitle(title: 'Transferir desde '),
-//             const SizedBox(height: 10),
-//             AccountSelector(
-//               selectedAccountId: selectedAccount?.id,
-//               onAccountSelected: (account) {
-//                 setState(() {
-//                   selectedAccount = account;
-//                 });
-//               },
-//               onLongPress: (account) {
-//                 setState(() {
-//                   selectedAccount = account;
-//                 });
-//                 showAccountOptionsDialog(context, account);
-//               },
-//             ),
-//             const SizedBox(height: 15),
-
-//             const SelectionTitle(title: 'Transferir a '),
-//             const SizedBox(height: 10),
-//             AccountSelector(
-//               selectedAccountId: toAccount?.id,
-//               onAccountSelected: (account) {
-//                 setState(() {
-//                   toAccount = account;
-//                 });
-//               },
-//               onLongPress: (account) {
-//                 setState(() {
-//                   toAccount = account;
-//                 });
-//                 showAccountOptionsDialog(context, account);
-//               },
-//             ),
-//             const SizedBox(height: 20),
-
-//             CustomLabeledTextField(
-//               label: "Nota / Descripción",
-//               hint: "¿En qué lo usaste?",
-//               controller: noteController,
-//             ),
-//             const SizedBox(height: 15),
-
-//             DateTimePicker(
-//               selectedDate: dateTime,
-//               onDateSelected: (date) => setState(() => dateTime = date),
-//             ),
-//             const SizedBox(height: 15),
-
-//             PrivateToggle(
-//               isPrivate: isPrivate,
-//               onPrivateChanged: (v) => setState(() => isPrivate = v),
-//             ),
-//             const SizedBox(height: 15),
-
-//             AnimatedGenericButton(
-//               type: TransactionType.transfer,
-//               label: 'Guardar Cambios',
-//               onPressed: () => _updateTransaction(TransactionType.transfer),
-//               colors: const [Color(0xFFA18CD1), Color(0xFFFBC2EB)],
-//             ),
-//             const SizedBox(height: 40),
-//           ],
-//         ),
-//       ),
-//     );
-//   }
-// }
+    return [
+      const SelectionTitle(title: 'Categoría'),
+      const SizedBox(height: 10),
+      CategorySelector(
+        type: CategoryType.income,
+        selectedCategoryId: _categoryId,
+        onCategorySelected: (category) {
+          setState(() => _categoryId = category.id);
+        },
+        onLongPress: (category) {
+          setState(() => _categoryId = category.id);
+          showCategoryOptionsDialog(context, category);
+        },
+      ),
+      const SizedBox(height: 20),
+      const SelectionTitle(title: 'Cuenta (donde ingresó)'),
+      const SizedBox(height: 10),
+      AccountSelector(
+        selectedAccountId: _accountId,
+        onAccountSelected: (account) {
+          setState(() => _accountId = account.id);
+        },
+        onLongPress: (account) {
+          setState(() => _accountId = account.id);
+          showAccountOptionsDialog(context, account);
+        },
+      ),
+      const SizedBox(height: 20),
+    ];
+  }
+}

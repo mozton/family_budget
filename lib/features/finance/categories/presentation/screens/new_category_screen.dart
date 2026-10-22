@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/amount_parser.dart';
 import 'package:family_budget/core/widgets/color_picker.dart';
 import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
 import 'package:family_budget/core/widgets/custom_type_selector.dart';
@@ -265,18 +266,29 @@ class _NewCategoryScreenState extends State<NewCategoryScreen> {
                   AnimatedGenericButton(
                     label: ' Guardar Categoria',
                     onPressed: () {
+                      final name = titleController.text.trim();
+                      if (name.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Escribe un nombre para la categoría',
+                            ),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                        return;
+                      }
+
                       final uuid = const Uuid().v4();
                       final newCategory = CreateCategory(
-                        name: titleController.text,
+                        name: name,
                         icon: selectedIcon,
                         color: colorSelected,
                         type: typeSelected,
                         currentAmount: 0,
                         remoteId: uuid,
                         vaultId: 'vault_12345',
-                        targetAmount: limitController.text.isNotEmpty
-                            ? double.tryParse(limitController.text) ?? 0.0
-                            : 0.0,
+                        targetAmount: parseAmount(limitController.text),
                       );
                       context.read<CategoryBloc>().add(newCategory);
 

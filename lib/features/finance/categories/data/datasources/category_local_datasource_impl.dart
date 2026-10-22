@@ -19,9 +19,13 @@ class CategoryLocalDataSourceImpl implements CategoryLocalDataSource {
   Future<void> deleteCategory(String id) async {
     final parsedId = int.tryParse(id);
     if (parsedId != null) {
-      await (database.delete(database.categories)..where((t) => t.id.equals(parsedId))).go();
+      await (database.delete(
+        database.categories,
+      )..where((t) => t.id.equals(parsedId))).go();
     } else {
-      await (database.delete(database.categories)..where((t) => t.remoteId.equals(id))).go();
+      await (database.delete(
+        database.categories,
+      )..where((t) => t.remoteId.equals(id))).go();
     }
   }
 
@@ -30,28 +34,35 @@ class CategoryLocalDataSourceImpl implements CategoryLocalDataSource {
     final parsedId = int.tryParse(id);
     CategoryData? categoryData;
     if (parsedId != null) {
-      categoryData = await (database.select(database.categories)..where((t) => t.id.equals(parsedId))).getSingleOrNull();
+      categoryData = await (database.select(
+        database.categories,
+      )..where((t) => t.id.equals(parsedId))).getSingleOrNull();
     } else {
-      categoryData = await (database.select(database.categories)..where((t) => t.remoteId.equals(id))).getSingleOrNull();
+      categoryData = await (database.select(
+        database.categories,
+      )..where((t) => t.remoteId.equals(id))).getSingleOrNull();
     }
     return categoryData?.toEntity();
   }
 
   @override
   Future<void> saveCategory(CategoryEntity category) async {
-    await database.into(database.categories).insert(
-          category.toCompanion(),
-          mode: InsertMode.insertOrReplace,
-        );
+    await database
+        .into(database.categories)
+        .insert(category.toCompanion(), mode: InsertMode.insertOrReplace);
   }
 
   @override
   Future<CategoryEntity> updateCategory(CategoryEntity category) async {
     final parsedId = int.tryParse(category.id);
     if (parsedId != null) {
-      await (database.update(database.categories)..where((t) => t.id.equals(parsedId))).write(category.toCompanion());
+      await (database.update(
+        database.categories,
+      )..where((t) => t.id.equals(parsedId))).write(category.toCompanion());
     } else {
-      await (database.update(database.categories)..where((t) => t.remoteId.equals(category.remoteId))).write(category.toCompanion());
+      await (database.update(database.categories)
+            ..where((t) => t.remoteId.equals(category.remoteId)))
+          .write(category.toCompanion());
     }
     return category;
   }

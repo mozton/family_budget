@@ -30,6 +30,18 @@ import 'package:family_budget/features/finance/categories/presentation/screens/e
 
 import 'package:family_budget/features/finance/categories/presentation/screens/budget_page.dart';
 import 'package:family_budget/features/dreams/dream_screen.dart';
+import 'package:family_budget/features/finance/transactions/data/datasources/transaction_local_datasource_impl.dart';
+import 'package:family_budget/features/finance/transactions/data/repositories/transaction_repository_impl.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/create_expense.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/create_income.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/create_transfer.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/delete_transaction.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/get_transactions.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/update_transaction.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
+import 'package:family_budget/features/finance/transactions/presentation/screens/edit_transaction_screen.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
 import 'package:family_budget/features/main_navigation/presentation/pages/dashboard_page.dart';
 import 'package:family_budget/features/main_navigation/presentation/pages/main_navigation_screen.dart';
 
@@ -43,17 +55,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'package:family_budget/core/database/app_database.dart';
-import 'package:family_budget/features/finance/transactions/data/datasources/transaction_local_datasource_impl.dart';
-import 'package:family_budget/features/finance/transactions/data/datasources/transaction_remote_datasource_impl.dart';
-import 'package:family_budget/features/finance/transactions/data/repositories/transaction_repository_impl.dart';
-import 'package:family_budget/features/finance/transactions/domain/usecases/get_transactions.dart';
-import 'package:family_budget/features/finance/transactions/domain/usecases/delete_transaction.dart';
-import 'package:family_budget/features/finance/transactions/domain/usecases/update_transaction.dart';
-import 'package:family_budget/features/finance/transactions/domain/usecases/create_expense.dart';
-import 'package:family_budget/features/finance/transactions/domain/usecases/create_income.dart';
-import 'package:family_budget/features/finance/transactions/domain/usecases/create_transfer.dart';
-
-// ... (tus otros imports) ...
 
 void main() async {
   // 1. Asegurar que los bindings de Flutter estén listos
@@ -70,7 +71,9 @@ void main() async {
   final appDatabase = AppDatabase();
 
   // 3. INYECTAR DATA SOURCE (Pasamos la instancia de Drift)
-  final categoryLocalDataSource = CategoryLocalDataSourceImpl(database: appDatabase);
+  final categoryLocalDataSource = CategoryLocalDataSourceImpl(
+    database: appDatabase,
+  );
 
   // ⚠️ TODO: reemplazar este vaultId hardcodeado con el vault real del usuario
   // cuando implementes el login (e.g. traerlo de SharedPreferences o del AuthBloc).
@@ -96,7 +99,9 @@ void main() async {
   final updateCategoryUseCase = UpdateCategory(categoryRepository);
 
   // Inyección de dependencias - Accounts
-  final accountLocalDataSource = AccountLocalDataSourceImpl(database: appDatabase);
+  final accountLocalDataSource = AccountLocalDataSourceImpl(
+    database: appDatabase,
+  );
   final accountRemoteDataSource = AccountRemoteDataSourceImpl(
     firestore: firestore,
   );
@@ -110,16 +115,22 @@ void main() async {
   final deleteAccountUseCase = DeleteAccountUseCase(accountRepository);
 
   // Inyección de dependencias - Transactions
-  final transactionLocalDataSource = TransactionLocalDataSourceImpl(database: appDatabase);
-  final transactionRemoteDataSource = TransactionRemoteDatasourceImpl();
-  final transactionRepository = TransactionRepositoryImpl(localDataSource: transactionLocalDataSource);
-  
+  final transactionLocalDataSource = TransactionLocalDataSourceImpl(
+    database: appDatabase,
+  );
+  final transactionRepository = TransactionRepositoryImpl(
+    localDataSource: transactionLocalDataSource,
+  );
   final getTransactionsUseCase = GetTransactionsUseCase(transactionRepository);
-  final deleteTransactionUseCase = DeleteTransactionUseCase(transactionRepository);
-  final updateTransactionUseCase = UpdateTransactionUseCase(transactionRepository);
-  final createExpenseUseCase = CreateExpenseUseCase(transactionRepository);
   final createIncomeUseCase = CreateIncomeUseCase(transactionRepository);
+  final createExpenseUseCase = CreateExpenseUseCase(transactionRepository);
   final createTransferUseCase = CreateTransferUseCase(transactionRepository);
+  final updateTransactionUseCase = UpdateTransactionUseCase(
+    transactionRepository,
+  );
+  final deleteTransactionUseCase = DeleteTransactionUseCase(
+    transactionRepository,
+  );
 
   // 6. CORRER LA APP
   runApp(
@@ -142,6 +153,17 @@ void main() async {
             updateAccountUseCase: updateAccountUseCase,
             deleteAccountUseCase: deleteAccountUseCase,
           )..add(LoadAccountsEvent()),
+        ),
+
+        BlocProvider(
+          create: (_) => TransactionBloc(
+            createIncome: createIncomeUseCase,
+            createExpense: createExpenseUseCase,
+            createTransfer: createTransferUseCase,
+            getTransactions: getTransactionsUseCase,
+            updateTransaction: updateTransactionUseCase,
+            deleteTransaction: deleteTransactionUseCase,
+          )..add(const LoadTransactionsEvent()),
         ),
       ],
       child: const MyApp(),
@@ -180,7 +202,6 @@ class MyApp extends StatelessWidget {
         '/history': (context) => const DashBoardPage(),
         '/dreams': (context) => const DreamsScreen(),
         '/profile': (context) => const ProfileScreen(),
-        // Corregido: de '/budget_screenm' a '/budget_screen'
         '/budget_screen': (context) => const BudgetPage(),
         '/new_account': (context) => const NewAccountScreen(),
         '/tfScreen': (context) => TransactionScreen(),
@@ -190,6 +211,11 @@ class MyApp extends StatelessWidget {
           return EditAccountScreen(account: account);
         },
         '/overview': (context) => OverViewScreen(),
+        '/edit_transaction': (context) {
+          final transaction =
+              ModalRoute.of(context)!.settings.arguments as TransactionEntity;
+          return EditTransactionScreen(transaction: transaction);
+        },
       },
     );
   }

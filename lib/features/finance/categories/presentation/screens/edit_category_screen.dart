@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/amount_parser.dart';
 import 'package:family_budget/core/widgets/color_picker.dart';
 import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
 import 'package:family_budget/core/widgets/custom_type_selector.dart';
@@ -277,22 +278,35 @@ class _EditCategoryScreenState extends State<EditCategoryScreen> {
                   AnimatedGenericButton(
                     label: 'Actualizar Categoría',
                     onPressed: () {
+                      final name = titleController.text.trim();
+                      if (name.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Escribe un nombre para la categoría',
+                            ),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                        return;
+                      }
+
                       final category = widget.category;
                       final updatedCategory = CategoryEntity(
                         id: category.id,
-                        name: titleController.text,
+                        name: name,
                         icon: selectedIcon,
                         color: colorSelected,
                         type: CategoryType.values.firstWhere(
                           (e) => e.name == typeSelected,
+                          orElse: () => CategoryType.expense,
                         ),
                         currentAmount: category.currentAmount,
-                        targetAmount: limitController.text.isNotEmpty
-                            ? double.tryParse(limitController.text) ?? 0.0
-                            : 0.0,
+                        targetAmount: parseAmount(limitController.text),
                         isPrivate: category.isPrivate,
                         ownerId: category.ownerId,
                         remoteId: category.remoteId,
+                        vaultId: category.vaultId,
                       );
                       context.read<CategoryBloc>().add(
                         UpdateCategoryEvent(updatedCategory),

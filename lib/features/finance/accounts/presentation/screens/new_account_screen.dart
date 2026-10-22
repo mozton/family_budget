@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/amount_parser.dart';
 import 'package:family_budget/core/widgets/color_picker.dart';
 import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
@@ -50,7 +51,8 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
   }
 
   void _saveAccount() {
-    if (nameController.text.isEmpty || balanceController.text.isEmpty) {
+    final name = nameController.text.trim();
+    if (name.isEmpty || balanceController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Por favor llena todos los campos')),
       );
@@ -58,11 +60,11 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
     }
 
     final newAccount = AccountEntity(
-      id: '', // Se genera en el mapper/Isar
+      id: '', // Se genera en el mapper/Drift
       remoteId: Uuid().v4(),
-      name: nameController.text,
+      name: name,
       type: selectedType,
-      balance: double.tryParse(balanceController.text) ?? 0.0,
+      balance: parseAmount(balanceController.text),
       isPrivate: false,
       ownerId: 'current_user_id',
       icon: getBackgroundColor(),

@@ -1,37 +1,150 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
 
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
+import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/income_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+
+const Color _primaryPurple = Color(0xFF9333EA);
+const Color _lilaPastel = Color(0xFFA18CD1);
+const Color _background = Color(0xFFFDFBFF);
+const Color _incomeGreen = Color(0xFF10B981);
+const Color _expenseRed = Color(0xFFEF4444);
+const Color _transferBlue = Color(0xFF3B82F6);
+
+const List<Color> _chartPalette = [
+  Color(0xFF9333EA),
+  Color(0xFFFF6B6B),
+  Color(0xFF4ECDC4),
+  Color(0xFFFFD93D),
+  Color(0xFF3B82F6),
+];
+
+const List<String> _monthLabels = [
+  'ENE',
+  'FEB',
+  'MAR',
+  'ABR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AGO',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DIC',
+];
+
+const List<String> _weekdayLabels = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+final NumberFormat _moneyFormat = NumberFormat('#,##0.00', 'en_US');
+
+String _money(double value) => _moneyFormat.format(value);
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  // Paleta de colores consistente
-  final Color primaryPurple = const Color(0xFF9333EA);
-  final Color lilaPastel = const Color(0xFFA18CD1);
-  final Color rosaPastel = const Color(0xFFFBC2EB);
-  final Color background = const Color(0xFFFDFBFF);
-
   @override
   Widget build(BuildContext context) {
+    final accountState = context.watch<AccountBloc>().state;
+    final categoryState = context.watch<CategoryBloc>().state;
+    final transactionState = context.watch<TransactionBloc>().state;
+
+    final accounts = accountState.accounts;
+    final categories = categoryState.categories;
+    final transactions = transactionState.transactions;
+
+    final isLoading =
+        (accountState.isLoading && accounts.isEmpty) ||
+        (transactionState.isLoading && transactions.isEmpty);
+
+    if (isLoading) {
+      return const Scaffold(
+        backgroundColor: _background,
+        body: Center(child: CircularProgressIndicator(color: _primaryPurple)),
+      );
+    }
+
+    final now = DateTime.now();
+    final monthlyTransactions = transactions
+        .where((transaction) => _isSameMonth(transaction.date, now))
+        .toList();
+
+    double monthlyIncome = 0;
+    double monthlyExpense = 0;
+    for (final transaction in monthlyTransactions) {
+      if (transaction is IncomeEntity) {
+        monthlyIncome += transaction.amount;
+      } else if (transaction is ExpenseEntity) {
+        monthlyExpense += transaction.amount;
+      }
+    }
+
+    final totalBalance = accounts.fold<double>(
+      0,
+      (sum, account) => sum + account.balance,
+    );
+    final monthlyBudget = categories
+        .where((category) => category.type == CategoryType.expense)
+        .fold<double>(0, (sum, category) => sum + (category.targetAmount ?? 0));
+
+    final expenseSlices = _buildExpenseSlices(monthlyTransactions, categories);
+    final weekDays = _buildWeekDays(transactions, now);
+    final recentTransactions = transactions.take(5).toList();
+
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: _background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: RefreshIndicator(
+          color: _primaryPurple,
+          onRefresh: () async {
+            context.read<AccountBloc>().add(LoadAccountsEvent());
+            context.read<CategoryBloc>().add(LoadCategoriesEvent());
+            context.read<TransactionBloc>().add(const LoadTransactionsEvent());
+            await Future<void>.delayed(const Duration(milliseconds: 450));
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
             children: [
+              _buildHeader(),
+              const SizedBox(height: 24),
+              _buildBalanceCard(totalBalance, monthlyIncome, monthlyExpense),
+              const SizedBox(height: 24),
+              _buildMonthSummaryCard(
+                spent: monthlyExpense,
+                budget: monthlyBudget,
+                slices: expenseSlices,
+                now: now,
+              ),
               const SizedBox(height: 20),
-              // _buildHeader(state.currentBalance),
-              const SizedBox(height: 30),
-              // _buildMainBalanceCard(state),
-              const SizedBox(height: 30),
-              _buildCategoryFilters(),
-              const SizedBox(height: 30),
-              _buildRecentActivityHeader(),
-              const SizedBox(height: 20),
-              // const TransactionListWidget(),
+              _buildWeekCard(weekDays),
+              const SizedBox(height: 26),
+              _buildRecentHeader(context),
+              const SizedBox(height: 12),
+              if (recentTransactions.isEmpty)
+                _buildEmptyRecent(context)
+              else
+                ...recentTransactions.map(
+                  (transaction) => _RecentMovementCard(
+                    transaction: transaction,
+                    accounts: accounts,
+                    categories: categories,
+                  ),
+                ),
             ],
           ),
         ),
@@ -39,257 +152,1265 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(double balance) {
+  Widget _buildHeader() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "BALANCE COMPARTIDO",
-              style: GoogleFonts.quicksand(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey[400],
-                letterSpacing: 1.2,
-              ),
-            ),
-            Text(
-              "\$${NumberFormat("#,##0.00", "en_US").format(balance)}",
-              style: GoogleFonts.quicksand(
-                fontSize: 36,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF1F2937),
-              ),
-            ),
-          ],
-        ),
-        Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: lilaPastel.withValues(alpha: .5),
-              width: 2,
-            ),
-          ),
-          child: const CircleAvatar(
-            radius: 24,
-            backgroundColor: Colors.white,
-            backgroundImage: NetworkImage(
-              'https://i0.wp.com/www.comicsonline.com/wp-content/uploads/2016/02/deadpool-movie-reviews.jpg?resize=888%2C456',
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // Widget _buildMainBalanceCard(TransactionState state) {
-  //   final totalIncomes = state.totalIncomes + state.initialBalance;
-  //   final progressFactor = totalIncomes > 0
-  //       ? (state.currentBalance / totalIncomes).clamp(0.0, 1.0)
-  //       : 0.0;
-
-  //   return Container(
-  //     width: double.infinity,
-  //     padding: const EdgeInsets.all(24),
-  //     decoration: BoxDecoration(
-  //       gradient: LinearGradient(
-  //         begin: Alignment.topLeft,
-  //         end: Alignment.bottomRight,
-  //         colors: [lilaPastel, rosaPastel],
-  //       ),
-  //       borderRadius: BorderRadius.circular(32),
-  //       boxShadow: [
-  //         BoxShadow(
-  //           color: lilaPastel.withValues(alpha: .3),
-  //           blurRadius: 20,
-  //           offset: const Offset(0, 10),
-  //         ),
-  //       ],
-  //     ),
-  //     child: Column(
-  //       crossAxisAlignment: CrossAxisAlignment.start,
-  //       children: [
-  //         Row(
-  //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  //           children: [
-  //             Text(
-  //               "Tu ahorro",
-  //               style: GoogleFonts.quicksand(
-  //                 color: Colors.white.withValues(alpha: .9),
-  //                 fontWeight: FontWeight.w600,
-  //               ),
-  //             ),
-  //             Container(
-  //               padding: const EdgeInsets.symmetric(
-  //                 horizontal: 10,
-  //                 vertical: 4,
-  //               ),
-  //               decoration: BoxDecoration(
-  //                 color: Colors.white.withValues(alpha: .2),
-  //                 borderRadius: BorderRadius.circular(8),
-  //               ),
-  //               child: Text(
-  //                 "ESTADO ACTUAL",
-  //                 style: GoogleFonts.quicksand(
-  //                   fontSize: 9,
-  //                   fontWeight: FontWeight.bold,
-  //                   color: Colors.white,
-  //                 ),
-  //               ),
-  //             ),
-  //           ],
-  //         ),
-  //         const SizedBox(height: 8),
-  //         Text(
-  //           "\$${NumberFormat("#,##0.00", "en_US").format(state.currentBalance)}",
-  //           style: GoogleFonts.quicksand(
-  //             fontSize: 32,
-  //             fontWeight: FontWeight.bold,
-  //             color: Colors.white,
-  //           ),
-  //         ),
-  //         const SizedBox(height: 20),
-  //         Row(
-  //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  //           children: [
-  //             _buildCardMiniStat(
-  //               "Entradas",
-  //               "\$${NumberFormat("#,###", "en_US").format(state.totalIncomes)}",
-  //             ),
-  //             _buildCardMiniStat(
-  //               "Salidas",
-  //               "\$${NumberFormat("#,###", "en_US").format(state.totalExpenses)}",
-  //             ),
-  //           ],
-  //         ),
-  //         const SizedBox(height: 20),
-  //         // Barra de progreso personalizada
-  //         Stack(
-  //           children: [
-  //             Container(
-  //               height: 10,
-  //               width: double.infinity,
-  //               decoration: BoxDecoration(
-  //                 color: Colors.white.withValues(alpha: .3),
-  //                 borderRadius: BorderRadius.circular(10),
-  //               ),
-  //             ),
-  //             FractionallySizedBox(
-  //               widthFactor: progressFactor,
-  //               child: Container(
-  //                 height: 10,
-  //                 decoration: BoxDecoration(
-  //                   color: Colors.white,
-  //                   borderRadius: BorderRadius.circular(10),
-  //                   boxShadow: [
-  //                     BoxShadow(
-  //                       color: Colors.black.withValues(alpha: .1),
-  //                       blurRadius: 4,
-  //                     ),
-  //                   ],
-  //                 ),
-  //               ),
-  //             ),
-  //           ],
-  //         ),
-  //       ],
-  //     ),
-  //   );
-  // }
-
-  Widget _buildCardMiniStat(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: GoogleFonts.quicksand(
-            fontSize: 11,
-            color: Colors.white.withValues(alpha: .8),
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        Text(
-          value,
-          style: GoogleFonts.quicksand(
-            fontSize: 16,
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCategoryFilters() {
-    final filters = ["Todo", "Hogar", "Comida", "Ocio", "Salud"];
-    return SizedBox(
-      height: 40,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: filters.length,
-        itemBuilder: (context, index) {
-          bool isFirst = index == 0;
-          return Container(
-            margin: const EdgeInsets.only(right: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(
-              color: isFirst ? primaryPurple : Colors.white,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(
-                color: isFirst ? primaryPurple : Colors.grey[100]!,
-              ),
-              boxShadow: isFirst
-                  ? [
-                      BoxShadow(
-                        color: primaryPurple.withValues(alpha: .3),
-                        blurRadius: 8,
-                      ),
-                    ]
-                  : [],
-            ),
-            child: Center(
-              child: Text(
-                filters[index],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'NUESTRA BÓVEDA',
                 style: GoogleFonts.quicksand(
-                  fontSize: 13,
+                  fontSize: 10,
                   fontWeight: FontWeight.bold,
-                  color: isFirst ? Colors.white : Colors.grey[500],
+                  color: _primaryPurple.withValues(alpha: 0.7),
+                  letterSpacing: 2,
                 ),
               ),
+              const SizedBox(height: 4),
+              Text(
+                'Hola, familia',
+                style: GoogleFonts.quicksand(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF1F2937),
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Así van sus finanzas hoy',
+                style: GoogleFonts.quicksand(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[500],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF7C3AED), _lilaPastel],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-          );
-        },
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: _primaryPurple.withValues(alpha: 0.3),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: const Icon(TablerIcons.wallet, color: Colors.white, size: 26),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBalanceCard(
+    double balance,
+    double monthlyIncome,
+    double monthlyExpense,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF7C3AED), _lilaPastel],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(32),
+        boxShadow: [
+          BoxShadow(
+            color: _primaryPurple.withValues(alpha: 0.28),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'BALANCE TOTAL',
+                style: GoogleFonts.quicksand(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white.withValues(alpha: 0.75),
+                  letterSpacing: 1.5,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'ACTUALIZADO',
+                  style: GoogleFonts.quicksand(
+                    fontSize: 8,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'DOP ${_money(balance)}',
+              style: GoogleFonts.quicksand(
+                fontSize: 34,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+                letterSpacing: -1,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: _BalanceMiniStat(
+                  label: 'Ingresos del mes',
+                  amount: monthlyIncome,
+                  icon: TablerIcons.trending_up,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _BalanceMiniStat(
+                  label: 'Gastos del mes',
+                  amount: monthlyExpense,
+                  icon: TablerIcons.trending_down,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildRecentActivityHeader() {
+  Widget _buildMonthSummaryCard({
+    required double spent,
+    required double budget,
+    required List<_ExpenseSlice> slices,
+    required DateTime now,
+  }) {
+    final progress = budget > 0 ? (spent / budget).clamp(0.0, 1.0) : 0.0;
+
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Resumen del mes',
+                  style: GoogleFonts.quicksand(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF374151),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: _primaryPurple.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _monthLabel(now),
+                  style: GoogleFonts.quicksand(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: _primaryPurple,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (slices.isEmpty)
+            Row(
+              children: [
+                const _DonutChart(slices: [], total: 0, size: 118),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    'Aún no hay gastos este mes. Cuando registres uno, aquí verás el desglose por categoría.',
+                    style: GoogleFonts.quicksand(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[500],
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _DonutChart(slices: slices, total: spent, size: 118),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    children: slices
+                        .map((slice) => _LegendRow(slice: slice))
+                        .toList(),
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 18),
+          const Divider(height: 1, color: Color(0xFFF3F4F6)),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Presupuesto mensual',
+                  style: GoogleFonts.quicksand(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF374151),
+                  ),
+                ),
+              ),
+              Text(
+                'DOP ${_money(spent)} / ${budget > 0 ? _money(budget) : '—'}',
+                style: GoogleFonts.quicksand(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey[600],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _ProgressBar(progress: progress),
+          if (budget <= 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Define un presupuesto en tus categorías de gasto para ver el avance.',
+              style: GoogleFonts.quicksand(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey[400],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWeekCard(List<_DayChartData> days) {
+    final weekIncome = days.fold<double>(0, (sum, day) => sum + day.income);
+    final weekExpense = days.fold<double>(0, (sum, day) => sum + day.expense);
+    final hasData = weekIncome > 0 || weekExpense > 0;
+
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Últimos 7 días',
+                      style: GoogleFonts.quicksand(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF374151),
+                      ),
+                    ),
+                    Text(
+                      'Ingresos vs. gastos',
+                      style: GoogleFonts.quicksand(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey[400],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const _LegendDot(color: _incomeGreen, label: 'Ingresos'),
+              const SizedBox(width: 10),
+              const _LegendDot(color: _expenseRed, label: 'Gastos'),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (hasData)
+            _WeeklyBarChart(days: days)
+          else
+            _EmptyChart(
+              icon: TablerIcons.chart_bar,
+              message: 'Sin movimientos en los últimos 7 días',
+            ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _WeekTotal(
+                  label: 'Ingresos',
+                  amount: weekIncome,
+                  color: _incomeGreen,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _WeekTotal(
+                  label: 'Gastos',
+                  amount: weekExpense,
+                  color: _expenseRed,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentHeader(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          "Actividad Reciente",
-          style: GoogleFonts.quicksand(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF374151),
+        Expanded(
+          child: Text(
+            'Actividad reciente',
+            style: GoogleFonts.quicksand(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF374151),
+            ),
           ),
         ),
-        Text(
-          "HISTORIAL",
-          style: GoogleFonts.quicksand(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            color: primaryPurple,
-            letterSpacing: 0.5,
+        TextButton(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: () => Navigator.pushNamed(context, '/history'),
+          child: Row(
+            children: [
+              Text(
+                'VER TODO',
+                style: GoogleFonts.quicksand(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: _primaryPurple,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.arrow_forward_ios,
+                size: 10,
+                color: _primaryPurple,
+              ),
+            ],
           ),
         ),
       ],
     );
   }
+
+  Widget _buildEmptyRecent(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: _primaryPurple.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              TablerIcons.receipt,
+              color: _primaryPurple,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Aún no hay movimientos',
+                  style: GoogleFonts.quicksand(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF1F2937),
+                  ),
+                ),
+                Text(
+                  'Registra tu primer gasto, ingreso o transferencia.',
+                  style: GoogleFonts.quicksand(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey[500],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => Navigator.pushNamed(context, '/tfScreen'),
+            child: Text(
+              'REGISTRAR',
+              style: GoogleFonts.quicksand(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: _primaryPurple,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Componentes visuales
+// ---------------------------------------------------------------------------
+
+class _SectionCard extends StatelessWidget {
+  final Widget child;
+
+  const _SectionCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _BalanceMiniStat extends StatelessWidget {
+  final String label;
+  final double amount;
+  final IconData icon;
+
+  const _BalanceMiniStat({
+    required this.label,
+    required this.amount,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: Colors.white.withValues(alpha: 0.8), size: 16),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.quicksand(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white.withValues(alpha: 0.7),
+                  ),
+                ),
+                Text(
+                  'DOP ${_money(amount)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.quicksand(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: GoogleFonts.quicksand(
+            fontSize: 9,
+            fontWeight: FontWeight.bold,
+            color: Colors.grey[500],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LegendRow extends StatelessWidget {
+  final _ExpenseSlice slice;
+
+  const _LegendRow({required this.slice});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: slice.color,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              slice.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.quicksand(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF374151),
+              ),
+            ),
+          ),
+          Text(
+            _money(slice.value),
+            style: GoogleFonts.quicksand(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[600],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProgressBar extends StatelessWidget {
+  final double progress;
+
+  const _ProgressBar({required this.progress});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth * progress.clamp(0.0, 1.0);
+        return Stack(
+          children: [
+            Container(
+              height: 8,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            Container(
+              width: width,
+              height: 8,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [_primaryPurple, _lilaPastel],
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _WeekTotal extends StatelessWidget {
+  final String label;
+  final double amount;
+  final Color color;
+
+  const _WeekTotal({
+    required this.label,
+    required this.amount,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.quicksand(
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+              color: color.withValues(alpha: 0.8),
+            ),
+          ),
+          Text(
+            'DOP ${_money(amount)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.quicksand(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyChart extends StatelessWidget {
+  final IconData icon;
+  final String message;
+
+  const _EmptyChart({required this.icon, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 112,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFAFAFC),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: Colors.grey[300], size: 30),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.quicksand(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey[400],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DonutChart extends StatelessWidget {
+  final List<_ExpenseSlice> slices;
+  final double total;
+  final double size;
+
+  const _DonutChart({
+    required this.slices,
+    required this.total,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: Size.square(size),
+            painter: _DonutPainter(slices: slices, total: total),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'DOP',
+                style: GoogleFonts.quicksand(
+                  fontSize: 8,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey[400],
+                  letterSpacing: 1,
+                ),
+              ),
+              Text(
+                _money(total),
+                style: GoogleFonts.quicksand(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF1F2937),
+                ),
+              ),
+              Text(
+                'gastado',
+                style: GoogleFonts.quicksand(
+                  fontSize: 8,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[400],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DonutPainter extends CustomPainter {
+  final List<_ExpenseSlice> slices;
+  final double total;
+
+  const _DonutPainter({required this.slices, required this.total});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final strokeWidth = size.width * 0.16;
+    final rect = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: (size.width - strokeWidth) / 2,
+    );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    if (total <= 0 || slices.isEmpty) {
+      paint.color = const Color(0xFFF3F4F6);
+      canvas.drawArc(rect, -math.pi / 2, math.pi * 2, false, paint);
+      return;
+    }
+
+    var startAngle = -math.pi / 2;
+    const gap = 0.05;
+
+    for (final slice in slices) {
+      final sweep = (slice.value / total) * math.pi * 2;
+      if (sweep <= 0) continue;
+      paint.color = slice.color;
+      final drawSweep = slices.length > 1 ? math.max(0.02, sweep - gap) : sweep;
+      canvas.drawArc(rect, startAngle, drawSweep, false, paint);
+      startAngle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutPainter oldDelegate) {
+    return oldDelegate.total != total || oldDelegate.slices != slices;
+  }
+}
+
+class _WeeklyBarChart extends StatelessWidget {
+  final List<_DayChartData> days;
+
+  const _WeeklyBarChart({required this.days});
+
+  @override
+  Widget build(BuildContext context) {
+    final maxValue = days.fold<double>(
+      0,
+      (max, day) => math.max(max, math.max(day.income, day.expense)),
+    );
+    final chartMax = maxValue <= 0 ? 1.0 : maxValue;
+
+    return SizedBox(
+      height: 150,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: days.map((day) {
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      _ChartBar(
+                        value: day.income,
+                        maxValue: chartMax,
+                        color: _incomeGreen,
+                      ),
+                      const SizedBox(width: 3),
+                      _ChartBar(
+                        value: day.expense,
+                        maxValue: chartMax,
+                        color: _expenseRed,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    day.label,
+                    style: GoogleFonts.quicksand(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey[400],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _ChartBar extends StatelessWidget {
+  final double value;
+  final double maxValue;
+  final Color color;
+
+  const _ChartBar({
+    required this.value,
+    required this.maxValue,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const maxBarHeight = 112.0;
+    final factor = value <= 0 ? 0.0 : (value / maxValue).clamp(0.05, 1.0);
+    final height = value <= 0 ? 0.0 : maxBarHeight * factor;
+
+    return Container(
+      width: 8,
+      height: height,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
+  }
+}
+
+class _RecentMovementCard extends StatelessWidget {
+  final TransactionEntity transaction;
+  final List<AccountEntity> accounts;
+  final List<CategoryEntity> categories;
+
+  const _RecentMovementCard({
+    required this.transaction,
+    required this.accounts,
+    required this.categories,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final movement = _resolveMovement(transaction, accounts, categories);
+
+    return GestureDetector(
+      onTap: () => Navigator.pushNamed(
+        context,
+        '/edit_transaction',
+        arguments: transaction,
+      ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFF9FAFB)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: movement.color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(movement.icon, color: movement.color, size: 22),
+                  if (transaction.isPrivate)
+                    Positioned(
+                      top: 2,
+                      right: 2,
+                      child: Icon(
+                        Icons.lock,
+                        size: 10,
+                        color: Colors.grey[500],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    movement.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.quicksand(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF1F2937),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${_relativeDate(transaction.date)} • ${movement.subtitle}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.quicksand(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[400],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              movement.amountLabel,
+              style: GoogleFonts.quicksand(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: movement.color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Datos derivados
+// ---------------------------------------------------------------------------
+
+class _ExpenseSlice {
+  final String name;
+  final double value;
+  final Color color;
+
+  const _ExpenseSlice({
+    required this.name,
+    required this.value,
+    required this.color,
+  });
+}
+
+class _DayChartData {
+  final DateTime date;
+  final String label;
+  final double income;
+  final double expense;
+
+  const _DayChartData({
+    required this.date,
+    required this.label,
+    required this.income,
+    required this.expense,
+  });
+}
+
+class _ResolvedMovement {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final String amountLabel;
+
+  const _ResolvedMovement({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    required this.amountLabel,
+  });
+}
+
+List<_ExpenseSlice> _buildExpenseSlices(
+  List<TransactionEntity> monthlyTransactions,
+  List<CategoryEntity> categories,
+) {
+  final totals = <String, double>{};
+
+  for (final transaction in monthlyTransactions.whereType<ExpenseEntity>()) {
+    final key = transaction.categoryId.isEmpty
+        ? '__without_category__'
+        : transaction.categoryId;
+    totals.update(
+      key,
+      (value) => value + transaction.amount,
+      ifAbsent: () => transaction.amount,
+    );
+  }
+
+  final entries = totals.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  if (entries.isEmpty) {
+    return [];
+  }
+
+  final slices = <_ExpenseSlice>[];
+  double others = 0;
+
+  for (var index = 0; index < entries.length; index++) {
+    final entry = entries[index];
+    final category = entry.key == '__without_category__'
+        ? null
+        : _findCategory(categories, entry.key);
+
+    if (index < 4) {
+      slices.add(
+        _ExpenseSlice(
+          name: category?.name ?? 'Sin categoría',
+          value: entry.value,
+          color: category?.color ?? _chartPalette[index % _chartPalette.length],
+        ),
+      );
+    } else {
+      others += entry.value;
+    }
+  }
+
+  if (others > 0) {
+    slices.add(
+      _ExpenseSlice(
+        name: 'Otras categorías',
+        value: others,
+        color: const Color(0xFF9CA3AF),
+      ),
+    );
+  }
+
+  return slices;
+}
+
+List<_DayChartData> _buildWeekDays(
+  List<TransactionEntity> transactions,
+  DateTime now,
+) {
+  final today = DateTime(now.year, now.month, now.day);
+
+  return List.generate(7, (index) {
+    final date = today.subtract(Duration(days: 6 - index));
+    double income = 0;
+    double expense = 0;
+
+    for (final transaction in transactions) {
+      if (!_isSameDay(transaction.date, date)) continue;
+      if (transaction is IncomeEntity) {
+        income += transaction.amount;
+      } else if (transaction is ExpenseEntity) {
+        expense += transaction.amount;
+      }
+    }
+
+    return _DayChartData(
+      date: date,
+      label: _weekdayLabels[date.weekday - 1],
+      income: income,
+      expense: expense,
+    );
+  });
+}
+
+_ResolvedMovement _resolveMovement(
+  TransactionEntity transaction,
+  List<AccountEntity> accounts,
+  List<CategoryEntity> categories,
+) {
+  final note = transaction.note.trim();
+
+  if (transaction is TransferEntity) {
+    final from = _findAccount(accounts, transaction.fromAccountId);
+    final to = _findAccount(accounts, transaction.toAccountId);
+    return _ResolvedMovement(
+      title: '${from?.name ?? 'Cuenta'} → ${to?.name ?? 'Cuenta'}',
+      subtitle: note.isEmpty ? 'Transferencia' : note,
+      icon: Icons.swap_horiz,
+      color: _transferBlue,
+      amountLabel: 'DOP ${_money(transaction.amount)}',
+    );
+  }
+
+  if (transaction is IncomeEntity) {
+    final category = _findCategory(categories, transaction.categoryId);
+    final account = _findAccount(accounts, transaction.accountId);
+    return _ResolvedMovement(
+      title: category?.name ?? 'Ingreso',
+      subtitle: note.isEmpty ? account?.name ?? 'Ingreso' : note,
+      icon: category?.icon ?? TablerIcons.trending_up,
+      color: _incomeGreen,
+      amountLabel: '+DOP ${_money(transaction.amount)}',
+    );
+  }
+
+  final expense = transaction as ExpenseEntity;
+  final category = _findCategory(categories, expense.categoryId);
+  final account = _findAccount(accounts, expense.accountId);
+  return _ResolvedMovement(
+    title: category?.name ?? 'Gasto',
+    subtitle: note.isEmpty ? account?.name ?? 'Gasto' : note,
+    icon: category?.icon ?? TablerIcons.trending_down,
+    color: _expenseRed,
+    amountLabel: '-DOP ${_money(expense.amount)}',
+  );
+}
+
+AccountEntity? _findAccount(List<AccountEntity> accounts, String id) {
+  for (final account in accounts) {
+    if (account.id == id || account.remoteId == id) {
+      return account;
+    }
+  }
+  return null;
+}
+
+CategoryEntity? _findCategory(List<CategoryEntity> categories, String id) {
+  for (final category in categories) {
+    if (category.id == id || category.remoteId == id) {
+      return category;
+    }
+  }
+  return null;
+}
+
+bool _isSameMonth(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month;
+
+bool _isSameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+String _monthLabel(DateTime date) =>
+    '${_monthLabels[date.month - 1]} ${date.year}';
+
+String _relativeDate(DateTime date) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final value = DateTime(date.year, date.month, date.day);
+  final difference = today.difference(value).inDays;
+
+  if (difference == 0) return 'Hoy';
+  if (difference == 1) return 'Ayer';
+  return DateFormat('dd/MM').format(date);
 }

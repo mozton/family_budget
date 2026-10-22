@@ -68,7 +68,7 @@ class TransactionItem extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  "${date.substring(0, 10)} • $user",
+                  "${date.length >= 10 ? date.substring(0, 10) : date} • $user",
                   style: GoogleFonts.quicksand(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
