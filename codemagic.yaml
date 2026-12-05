@@ -33,7 +33,10 @@ workflows:
     # (linux_x2, linux_x4, ... solo si el plan las habilita.)
     max_build_duration: 45
     environment:
-      flutter: stable
+      # Versión fijada a la del equipo de desarrollo: `stable` deriva a
+      # versiones nuevas donde, por ejemplo, material.dart aparece deprecado y
+      # el analizador devuelve cientos de avisos nuevos.
+      flutter: 3.38.3
     triggering:
       events:
         - push
@@ -56,7 +59,24 @@ workflows:
       - name: Dependencias
         script: flutter pub get
       - name: Analisis estatico
-        script: flutter analyze --no-pub
+        script: |
+          # Gate explícito: los `info` (estilo, deprecaciones) no bloquean,
+          # pero un error, un warning o un fallo del propio analizador sí.
+          # No dependemos del código de salida de `flutter analyze`, que cambia
+          # entre versiones de Flutter.
+          set -uo pipefail
+          flutter analyze --no-pub > /tmp/analyze.txt 2>&1
+          analyze_code=$?
+          tail -40 /tmp/analyze.txt
+          if grep -qE "^[[:space:]]*(error|warning)[[:space:]]*•" /tmp/analyze.txt; then
+            echo "Hay errores o warnings de análisis: build bloqueado."
+            exit 1
+          fi
+          if ! grep -qE "issues found|No issues found" /tmp/analyze.txt; then
+            echo "El analizador no terminó correctamente (código $analyze_code)."
+            exit 1
+          fi
+          echo "Sin errores ni warnings (los avisos informativos no bloquean)." 
       - name: Pruebas
         script: |
           flutter test --no-pub --reporter compact \
@@ -76,6 +96,7 @@ workflows:
     environment:
       # Sin `ios_signing`: la firma se resuelve por CLI en los scripts de abajo
       # (crea certificado + perfil en el portal). Ver cabecera del archivo.
+      flutter: 3.38.3
       groups:
         - firebase_env
         - apple_signing
@@ -135,8 +156,20 @@ workflows:
 
       - name: Analisis estatico y pruebas (bloqueante)
         script: |
-          set -euo pipefail
-          flutter analyze --no-pub
+          set -uo pipefail
+          flutter analyze --no-pub > /tmp/analyze.txt 2>&1
+          analyze_code=$?
+          tail -40 /tmp/analyze.txt
+          if grep -qE "^[[:space:]]*(error|warning)[[:space:]]*•" /tmp/analyze.txt; then
+            echo "Hay errores o warnings de análisis: build bloqueado."
+            exit 1
+          fi
+          if ! grep -qE "issues found|No issues found" /tmp/analyze.txt; then
+            echo "El analizador no terminó correctamente (código $analyze_code)."
+            exit 1
+          fi
+          echo "Análisis correcto (los avisos informativos no bloquean)."
+          set -e
           flutter test --no-pub --reporter compact
 
       - name: CocoaPods
