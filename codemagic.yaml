@@ -29,7 +29,8 @@
 workflows:
   validate:
     name: Flutter · analyze + tests
-    instance_type: linux_x2
+    # Sin instance_type: se usa la máquina incluida en el plan actual.
+    # (linux_x2, linux_x4, ... solo si el plan las habilita.)
     max_build_duration: 45
     environment:
       flutter: stable
@@ -66,7 +67,9 @@ workflows:
 
   ios-testflight:
     name: iOS · TestFlight
-    instance_type: mac_mini_m2
+    # Sin instance_type: Codemagic usa el Mac incluido en el plan.
+    # Mac Apple Silicon (mac_mini_m2, mac_mini_m4) requiere un plan superior
+    # y los M4, plan Enterprise. Añade la línea cuando lo tengas contratado.
     max_build_duration: 120
     integrations:
       app_store_connect: app_store_connect
