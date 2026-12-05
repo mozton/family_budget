@@ -1,4 +1,19 @@
+import 'package:family_budget/core/database/app_database.dart';
+import 'package:family_budget/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:family_budget/features/auth/presentation/bloc/auth_event.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
+import 'package:family_budget/features/finance/sync/data/sync_engine.dart';
+import 'package:family_budget/features/finance/sync/presentation/sync_status_card.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
+import 'package:family_budget/features/vault/domain/entities/vault_entity.dart';
+import 'package:family_budget/features/vault/presentation/bloc/vault_bloc.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -9,6 +24,16 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final authState = context.watch<AuthBloc>().state;
+    final user = authState.user;
+    final displayName = user?.displayName?.trim();
+    final name = displayName == null || displayName.isEmpty
+        ? 'Mi cuenta'
+        : displayName;
+    final email = user?.email ?? 'Sesión activa';
+    final photoUrl = user?.photoUrl;
+    final vault = context.watch<VaultBloc>().state.activeVault;
+
     return Scaffold(
       backgroundColor: background,
       body: SafeArea(
@@ -32,16 +57,23 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   backgroundColor: Colors.white,
-                  backgroundImage: NetworkImage(
-                    'https://i0.wp.com/www.comicsonline.com/wp-content/uploads/2016/02/deadpool-movie-reviews.jpg?resize=888%2C456',
-                  ),
+                  backgroundImage: photoUrl != null && photoUrl.isNotEmpty
+                      ? NetworkImage(photoUrl)
+                      : null,
+                  child: photoUrl == null || photoUrl.isEmpty
+                      ? const Icon(
+                          TablerIcons.user,
+                          color: Color(0xFF9333EA),
+                          size: 42,
+                        )
+                      : null,
                 ),
               ),
               const SizedBox(height: 16),
               Text(
-                "Zamir Florentino",
+                name,
                 style: GoogleFonts.quicksand(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
@@ -50,9 +82,9 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                "Pareja de Marielena ❤️",
+                email,
                 style: GoogleFonts.quicksand(
-                  fontSize: 16,
+                  fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: Colors.grey[400],
                 ),
@@ -62,30 +94,33 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _buildStatCard(
-                      "DÍAS JUNTOS",
-                      "842",
+                      "BÓVEDA",
+                      vault?.name ?? "Sin bóveda",
                       Colors.purple[600]!,
                     ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: _buildStatCard(
-                      "AHORRO TOTAL",
-                      "\$12k",
+                      "MIEMBROS",
+                      (vault?.memberCount ?? 1).toString(),
                       Colors.green[500]!,
                     ),
                   ),
                 ],
               ),
+              if (vault != null) ...[
+                const SizedBox(height: 20),
+                _buildInviteCard(context, vault),
+              ],
+              if (_syncEngine(context) != null) ...[
+                const SizedBox(height: 20),
+                SyncStatusCard(engine: _syncEngine(context)!),
+              ],
               const SizedBox(height: 40),
               // Reset Database
               GestureDetector(
-                onTap: () async {
-                  // TODO: Implement Drift reset database
-                  // final db = AppDatabase();
-                  // await db.delete(db.accounts).go();
-                  // await db.delete(db.categories).go();
-                },
+                onTap: () => _confirmClearCache(context),
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -100,7 +135,7 @@ class ProfileScreen extends StatelessWidget {
                       Icon(TablerIcons.restore, size: 24, color: Colors.black),
                       const SizedBox(width: 12),
                       Text(
-                        "Reset Database",
+                        "Limpiar caché local",
                         style: GoogleFonts.quicksand(
                           fontWeight: FontWeight.bold,
                           color: Colors.black,
@@ -111,38 +146,10 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              // Ajustes de la cuenta
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey[100]!),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      TablerIcons.settings,
-                      size: 24,
-                      color: Colors.grey[700],
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      "Ajustes de Cuenta",
-                      style: GoogleFonts.quicksand(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey[700],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 12),
               GestureDetector(
                 onTap: () {
-                  // Cerrar sesión
+                  context.read<AuthBloc>().add(const AuthSignOutRequested());
                 },
                 child: Container(
                   width: double.infinity,
@@ -166,6 +173,150 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Motor de sincronización del vault activo, si está disponible.
+  SyncEngine? _syncEngine(BuildContext context) =>
+      SyncStatusCard.maybeEngineOf(context);
+
+  Future<void> _confirmClearCache(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          title: Text(
+            '¿Limpiar la caché local?',
+            style: GoogleFonts.quicksand(fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            'Se borrarán las cuentas, categorías y movimientos guardados en '
+            'este dispositivo. Si tienes conexión, se volverán a descargar '
+            'desde Firestore. Los cambios que aún no se hayan sincronizado '
+            'se perderán.',
+            style: GoogleFonts.quicksand(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey[600],
+              height: 1.4,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Limpiar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+
+    await context.read<AppDatabase>().clearLocalCache();
+    if (!context.mounted) {
+      return;
+    }
+    context.read<AccountBloc>().add(LoadAccountsEvent());
+    context.read<CategoryBloc>().add(LoadCategoriesEvent());
+    context.read<TransactionBloc>().add(const LoadTransactionsEvent());
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Caché local limpiada. Recargando desde Firestore...'),
+        backgroundColor: Color(0xFF10B981),
+      ),
+    );
+  }
+
+  Widget _buildInviteCard(BuildContext context, VaultEntity vault) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE9D5FF)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF9333EA).withValues(alpha: .06),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(TablerIcons.users, size: 18, color: Color(0xFF9333EA)),
+              const SizedBox(width: 8),
+              Text(
+                'CÓDIGO DE INVITACIÓN',
+                style: GoogleFonts.quicksand(
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF9333EA),
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: vault.inviteCode),
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Código copiado'),
+                        backgroundColor: Color(0xFF10B981),
+                      ),
+                    );
+                  }
+                },
+                child: const Icon(
+                  Icons.copy_rounded,
+                  size: 18,
+                  color: Colors.grey,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            vault.inviteCode,
+            style: GoogleFonts.quicksand(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF1F2937),
+              letterSpacing: 3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Comparte este código con tu pareja para que se una a "${vault.name}".',
+            style: GoogleFonts.quicksand(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey[500],
+              height: 1.35,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -200,6 +351,8 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.quicksand(
               fontSize: 20,
               fontWeight: FontWeight.bold,

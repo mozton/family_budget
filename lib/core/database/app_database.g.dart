@@ -9,6 +9,39 @@ class $AccountsTable extends Accounts
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $AccountsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SyncStatus, int> syncStatus =
+      GeneratedColumn<int>(
+        'sync_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      ).withConverter<SyncStatus>($AccountsTable.$convertersyncStatus);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -135,6 +168,9 @@ class $AccountsTable extends Accounts
   );
   @override
   List<GeneratedColumn> get $columns => [
+    updatedAt,
+    deletedAt,
+    syncStatus,
     id,
     remoteId,
     name,
@@ -159,6 +195,18 @@ class $AccountsTable extends Accounts
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
@@ -246,6 +294,20 @@ class $AccountsTable extends Accounts
   AccountData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return AccountData(
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      syncStatus: $AccountsTable.$convertersyncStatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}sync_status'],
+        )!,
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -297,9 +359,17 @@ class $AccountsTable extends Accounts
   $AccountsTable createAlias(String alias) {
     return $AccountsTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<SyncStatus, int, int> $convertersyncStatus =
+      const EnumIndexConverter<SyncStatus>(SyncStatus.values);
 }
 
 class AccountData extends DataClass implements Insertable<AccountData> {
+  final int updatedAt;
+
+  /// Fecha del borrado lógico. `null` significa que la fila está viva.
+  final int? deletedAt;
+  final SyncStatus syncStatus;
   final int id;
   final String? remoteId;
   final String name;
@@ -312,6 +382,9 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   final String ownerId;
   final String vaultId;
   const AccountData({
+    required this.updatedAt,
+    this.deletedAt,
+    required this.syncStatus,
     required this.id,
     this.remoteId,
     required this.name,
@@ -327,6 +400,15 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    {
+      map['sync_status'] = Variable<int>(
+        $AccountsTable.$convertersyncStatus.toSql(syncStatus),
+      );
+    }
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || remoteId != null) {
       map['remote_id'] = Variable<String>(remoteId);
@@ -345,6 +427,11 @@ class AccountData extends DataClass implements Insertable<AccountData> {
 
   AccountsCompanion toCompanion(bool nullToAbsent) {
     return AccountsCompanion(
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      syncStatus: Value(syncStatus),
       id: Value(id),
       remoteId: remoteId == null && nullToAbsent
           ? const Value.absent()
@@ -367,6 +454,11 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return AccountData(
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      syncStatus: $AccountsTable.$convertersyncStatus.fromJson(
+        serializer.fromJson<int>(json['syncStatus']),
+      ),
       id: serializer.fromJson<int>(json['id']),
       remoteId: serializer.fromJson<String?>(json['remoteId']),
       name: serializer.fromJson<String>(json['name']),
@@ -384,6 +476,11 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'syncStatus': serializer.toJson<int>(
+        $AccountsTable.$convertersyncStatus.toJson(syncStatus),
+      ),
       'id': serializer.toJson<int>(id),
       'remoteId': serializer.toJson<String?>(remoteId),
       'name': serializer.toJson<String>(name),
@@ -399,6 +496,9 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   }
 
   AccountData copyWith({
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    SyncStatus? syncStatus,
     int? id,
     Value<String?> remoteId = const Value.absent(),
     String? name,
@@ -411,6 +511,9 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     String? ownerId,
     String? vaultId,
   }) => AccountData(
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
     id: id ?? this.id,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
     name: name ?? this.name,
@@ -425,6 +528,11 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   );
   AccountData copyWithCompanion(AccountsCompanion data) {
     return AccountData(
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
       id: data.id.present ? data.id.value : this.id,
       remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
       name: data.name.present ? data.name.value : this.name,
@@ -446,6 +554,9 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   @override
   String toString() {
     return (StringBuffer('AccountData(')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
           ..write('id: $id, ')
           ..write('remoteId: $remoteId, ')
           ..write('name: $name, ')
@@ -463,6 +574,9 @@ class AccountData extends DataClass implements Insertable<AccountData> {
 
   @override
   int get hashCode => Object.hash(
+    updatedAt,
+    deletedAt,
+    syncStatus,
     id,
     remoteId,
     name,
@@ -479,6 +593,9 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is AccountData &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.syncStatus == this.syncStatus &&
           other.id == this.id &&
           other.remoteId == this.remoteId &&
           other.name == this.name &&
@@ -493,6 +610,9 @@ class AccountData extends DataClass implements Insertable<AccountData> {
 }
 
 class AccountsCompanion extends UpdateCompanion<AccountData> {
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<SyncStatus> syncStatus;
   final Value<int> id;
   final Value<String?> remoteId;
   final Value<String> name;
@@ -505,6 +625,9 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
   final Value<String> ownerId;
   final Value<String> vaultId;
   const AccountsCompanion({
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
     this.id = const Value.absent(),
     this.remoteId = const Value.absent(),
     this.name = const Value.absent(),
@@ -518,6 +641,9 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     this.vaultId = const Value.absent(),
   });
   AccountsCompanion.insert({
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
     this.id = const Value.absent(),
     this.remoteId = const Value.absent(),
     required String name,
@@ -536,6 +662,9 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
        date = Value(date),
        ownerId = Value(ownerId);
   static Insertable<AccountData> custom({
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? syncStatus,
     Expression<int>? id,
     Expression<String>? remoteId,
     Expression<String>? name,
@@ -549,6 +678,9 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     Expression<String>? vaultId,
   }) {
     return RawValuesInsertable({
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
       if (id != null) 'id': id,
       if (remoteId != null) 'remote_id': remoteId,
       if (name != null) 'name': name,
@@ -564,6 +696,9 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
   }
 
   AccountsCompanion copyWith({
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<SyncStatus>? syncStatus,
     Value<int>? id,
     Value<String?>? remoteId,
     Value<String>? name,
@@ -577,6 +712,9 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     Value<String>? vaultId,
   }) {
     return AccountsCompanion(
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
       id: id ?? this.id,
       remoteId: remoteId ?? this.remoteId,
       name: name ?? this.name,
@@ -594,6 +732,17 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<int>(
+        $AccountsTable.$convertersyncStatus.toSql(syncStatus.value),
+      );
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -633,6 +782,9 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
   @override
   String toString() {
     return (StringBuffer('AccountsCompanion(')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
           ..write('id: $id, ')
           ..write('remoteId: $remoteId, ')
           ..write('name: $name, ')
@@ -655,6 +807,39 @@ class $CategoriesTable extends Categories
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $CategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SyncStatus, int> syncStatus =
+      GeneratedColumn<int>(
+        'sync_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      ).withConverter<SyncStatus>($CategoriesTable.$convertersyncStatus);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -793,6 +978,9 @@ class $CategoriesTable extends Categories
   );
   @override
   List<GeneratedColumn> get $columns => [
+    updatedAt,
+    deletedAt,
+    syncStatus,
     id,
     remoteId,
     name,
@@ -818,6 +1006,18 @@ class $CategoriesTable extends Categories
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
@@ -917,6 +1117,20 @@ class $CategoriesTable extends Categories
   CategoryData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return CategoryData(
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      syncStatus: $CategoriesTable.$convertersyncStatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}sync_status'],
+        )!,
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -972,9 +1186,17 @@ class $CategoriesTable extends Categories
   $CategoriesTable createAlias(String alias) {
     return $CategoriesTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<SyncStatus, int, int> $convertersyncStatus =
+      const EnumIndexConverter<SyncStatus>(SyncStatus.values);
 }
 
 class CategoryData extends DataClass implements Insertable<CategoryData> {
+  final int updatedAt;
+
+  /// Fecha del borrado lógico. `null` significa que la fila está viva.
+  final int? deletedAt;
+  final SyncStatus syncStatus;
   final int id;
   final String? remoteId;
   final String name;
@@ -988,6 +1210,9 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
   final String ownerId;
   final String vaultId;
   const CategoryData({
+    required this.updatedAt,
+    this.deletedAt,
+    required this.syncStatus,
     required this.id,
     this.remoteId,
     required this.name,
@@ -1004,6 +1229,15 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    {
+      map['sync_status'] = Variable<int>(
+        $CategoriesTable.$convertersyncStatus.toSql(syncStatus),
+      );
+    }
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || remoteId != null) {
       map['remote_id'] = Variable<String>(remoteId);
@@ -1023,6 +1257,11 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
 
   CategoriesCompanion toCompanion(bool nullToAbsent) {
     return CategoriesCompanion(
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      syncStatus: Value(syncStatus),
       id: Value(id),
       remoteId: remoteId == null && nullToAbsent
           ? const Value.absent()
@@ -1046,6 +1285,11 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return CategoryData(
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      syncStatus: $CategoriesTable.$convertersyncStatus.fromJson(
+        serializer.fromJson<int>(json['syncStatus']),
+      ),
       id: serializer.fromJson<int>(json['id']),
       remoteId: serializer.fromJson<String?>(json['remoteId']),
       name: serializer.fromJson<String>(json['name']),
@@ -1064,6 +1308,11 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'syncStatus': serializer.toJson<int>(
+        $CategoriesTable.$convertersyncStatus.toJson(syncStatus),
+      ),
       'id': serializer.toJson<int>(id),
       'remoteId': serializer.toJson<String?>(remoteId),
       'name': serializer.toJson<String>(name),
@@ -1080,6 +1329,9 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
   }
 
   CategoryData copyWith({
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    SyncStatus? syncStatus,
     int? id,
     Value<String?> remoteId = const Value.absent(),
     String? name,
@@ -1093,6 +1345,9 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
     String? ownerId,
     String? vaultId,
   }) => CategoryData(
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
     id: id ?? this.id,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
     name: name ?? this.name,
@@ -1108,6 +1363,11 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
   );
   CategoryData copyWithCompanion(CategoriesCompanion data) {
     return CategoryData(
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
       id: data.id.present ? data.id.value : this.id,
       remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
       name: data.name.present ? data.name.value : this.name,
@@ -1134,6 +1394,9 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
   @override
   String toString() {
     return (StringBuffer('CategoryData(')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
           ..write('id: $id, ')
           ..write('remoteId: $remoteId, ')
           ..write('name: $name, ')
@@ -1152,6 +1415,9 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
 
   @override
   int get hashCode => Object.hash(
+    updatedAt,
+    deletedAt,
+    syncStatus,
     id,
     remoteId,
     name,
@@ -1169,6 +1435,9 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is CategoryData &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.syncStatus == this.syncStatus &&
           other.id == this.id &&
           other.remoteId == this.remoteId &&
           other.name == this.name &&
@@ -1184,6 +1453,9 @@ class CategoryData extends DataClass implements Insertable<CategoryData> {
 }
 
 class CategoriesCompanion extends UpdateCompanion<CategoryData> {
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<SyncStatus> syncStatus;
   final Value<int> id;
   final Value<String?> remoteId;
   final Value<String> name;
@@ -1197,6 +1469,9 @@ class CategoriesCompanion extends UpdateCompanion<CategoryData> {
   final Value<String> ownerId;
   final Value<String> vaultId;
   const CategoriesCompanion({
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
     this.id = const Value.absent(),
     this.remoteId = const Value.absent(),
     this.name = const Value.absent(),
@@ -1211,6 +1486,9 @@ class CategoriesCompanion extends UpdateCompanion<CategoryData> {
     this.vaultId = const Value.absent(),
   });
   CategoriesCompanion.insert({
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
     this.id = const Value.absent(),
     this.remoteId = const Value.absent(),
     required String name,
@@ -1230,6 +1508,9 @@ class CategoriesCompanion extends UpdateCompanion<CategoryData> {
        date = Value(date),
        ownerId = Value(ownerId);
   static Insertable<CategoryData> custom({
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? syncStatus,
     Expression<int>? id,
     Expression<String>? remoteId,
     Expression<String>? name,
@@ -1244,6 +1525,9 @@ class CategoriesCompanion extends UpdateCompanion<CategoryData> {
     Expression<String>? vaultId,
   }) {
     return RawValuesInsertable({
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
       if (id != null) 'id': id,
       if (remoteId != null) 'remote_id': remoteId,
       if (name != null) 'name': name,
@@ -1260,6 +1544,9 @@ class CategoriesCompanion extends UpdateCompanion<CategoryData> {
   }
 
   CategoriesCompanion copyWith({
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<SyncStatus>? syncStatus,
     Value<int>? id,
     Value<String?>? remoteId,
     Value<String>? name,
@@ -1274,6 +1561,9 @@ class CategoriesCompanion extends UpdateCompanion<CategoryData> {
     Value<String>? vaultId,
   }) {
     return CategoriesCompanion(
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
       id: id ?? this.id,
       remoteId: remoteId ?? this.remoteId,
       name: name ?? this.name,
@@ -1292,6 +1582,17 @@ class CategoriesCompanion extends UpdateCompanion<CategoryData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<int>(
+        $CategoriesTable.$convertersyncStatus.toSql(syncStatus.value),
+      );
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -1334,6 +1635,9 @@ class CategoriesCompanion extends UpdateCompanion<CategoryData> {
   @override
   String toString() {
     return (StringBuffer('CategoriesCompanion(')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
           ..write('id: $id, ')
           ..write('remoteId: $remoteId, ')
           ..write('name: $name, ')
@@ -1357,6 +1661,39 @@ class $TransactionsTable extends Transactions
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $TransactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SyncStatus, int> syncStatus =
+      GeneratedColumn<int>(
+        'sync_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      ).withConverter<SyncStatus>($TransactionsTable.$convertersyncStatus);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -1436,6 +1773,18 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _vaultIdMeta = const VerificationMeta(
+    'vaultId',
+  );
+  @override
+  late final GeneratedColumn<String> vaultId = GeneratedColumn<String>(
+    'vault_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   late final GeneratedColumnWithTypeConverter<TransactionType, int> type =
       GeneratedColumn<int>(
@@ -1480,6 +1829,9 @@ class $TransactionsTable extends Transactions
   );
   @override
   List<GeneratedColumn> get $columns => [
+    updatedAt,
+    deletedAt,
+    syncStatus,
     id,
     remoteId,
     amount,
@@ -1487,6 +1839,7 @@ class $TransactionsTable extends Transactions
     date,
     isPrivate,
     ownerId,
+    vaultId,
     type,
     fromAccountId,
     toAccountId,
@@ -1504,6 +1857,18 @@ class $TransactionsTable extends Transactions
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
@@ -1549,6 +1914,12 @@ class $TransactionsTable extends Transactions
     } else if (isInserting) {
       context.missing(_ownerIdMeta);
     }
+    if (data.containsKey('vault_id')) {
+      context.handle(
+        _vaultIdMeta,
+        vaultId.isAcceptableOrUnknown(data['vault_id']!, _vaultIdMeta),
+      );
+    }
     if (data.containsKey('from_account_id')) {
       context.handle(
         _fromAccountIdMeta,
@@ -1582,6 +1953,20 @@ class $TransactionsTable extends Transactions
   TransactionData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return TransactionData(
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      syncStatus: $TransactionsTable.$convertersyncStatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}sync_status'],
+        )!,
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -1610,6 +1995,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}owner_id'],
       )!,
+      vaultId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}vault_id'],
+      )!,
       type: $TransactionsTable.$convertertype.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.int,
@@ -1636,11 +2025,18 @@ class $TransactionsTable extends Transactions
     return $TransactionsTable(attachedDatabase, alias);
   }
 
+  static JsonTypeConverter2<SyncStatus, int, int> $convertersyncStatus =
+      const EnumIndexConverter<SyncStatus>(SyncStatus.values);
   static JsonTypeConverter2<TransactionType, int, int> $convertertype =
       const EnumIndexConverter<TransactionType>(TransactionType.values);
 }
 
 class TransactionData extends DataClass implements Insertable<TransactionData> {
+  final int updatedAt;
+
+  /// Fecha del borrado lógico. `null` significa que la fila está viva.
+  final int? deletedAt;
+  final SyncStatus syncStatus;
   final int id;
   final String? remoteId;
   final double amount;
@@ -1648,11 +2044,15 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   final DateTime date;
   final bool isPrivate;
   final String ownerId;
+  final String vaultId;
   final TransactionType type;
   final String? fromAccountId;
   final String? toAccountId;
   final String? categoryId;
   const TransactionData({
+    required this.updatedAt,
+    this.deletedAt,
+    required this.syncStatus,
     required this.id,
     this.remoteId,
     required this.amount,
@@ -1660,6 +2060,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     required this.date,
     required this.isPrivate,
     required this.ownerId,
+    required this.vaultId,
     required this.type,
     this.fromAccountId,
     this.toAccountId,
@@ -1668,6 +2069,15 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    {
+      map['sync_status'] = Variable<int>(
+        $TransactionsTable.$convertersyncStatus.toSql(syncStatus),
+      );
+    }
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || remoteId != null) {
       map['remote_id'] = Variable<String>(remoteId);
@@ -1677,6 +2087,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     map['date'] = Variable<DateTime>(date);
     map['is_private'] = Variable<bool>(isPrivate);
     map['owner_id'] = Variable<String>(ownerId);
+    map['vault_id'] = Variable<String>(vaultId);
     {
       map['type'] = Variable<int>(
         $TransactionsTable.$convertertype.toSql(type),
@@ -1696,6 +2107,11 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
 
   TransactionsCompanion toCompanion(bool nullToAbsent) {
     return TransactionsCompanion(
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      syncStatus: Value(syncStatus),
       id: Value(id),
       remoteId: remoteId == null && nullToAbsent
           ? const Value.absent()
@@ -1705,6 +2121,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       date: Value(date),
       isPrivate: Value(isPrivate),
       ownerId: Value(ownerId),
+      vaultId: Value(vaultId),
       type: Value(type),
       fromAccountId: fromAccountId == null && nullToAbsent
           ? const Value.absent()
@@ -1724,6 +2141,11 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return TransactionData(
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      syncStatus: $TransactionsTable.$convertersyncStatus.fromJson(
+        serializer.fromJson<int>(json['syncStatus']),
+      ),
       id: serializer.fromJson<int>(json['id']),
       remoteId: serializer.fromJson<String?>(json['remoteId']),
       amount: serializer.fromJson<double>(json['amount']),
@@ -1731,6 +2153,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       date: serializer.fromJson<DateTime>(json['date']),
       isPrivate: serializer.fromJson<bool>(json['isPrivate']),
       ownerId: serializer.fromJson<String>(json['ownerId']),
+      vaultId: serializer.fromJson<String>(json['vaultId']),
       type: $TransactionsTable.$convertertype.fromJson(
         serializer.fromJson<int>(json['type']),
       ),
@@ -1743,6 +2166,11 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'syncStatus': serializer.toJson<int>(
+        $TransactionsTable.$convertersyncStatus.toJson(syncStatus),
+      ),
       'id': serializer.toJson<int>(id),
       'remoteId': serializer.toJson<String?>(remoteId),
       'amount': serializer.toJson<double>(amount),
@@ -1750,6 +2178,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       'date': serializer.toJson<DateTime>(date),
       'isPrivate': serializer.toJson<bool>(isPrivate),
       'ownerId': serializer.toJson<String>(ownerId),
+      'vaultId': serializer.toJson<String>(vaultId),
       'type': serializer.toJson<int>(
         $TransactionsTable.$convertertype.toJson(type),
       ),
@@ -1760,6 +2189,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   }
 
   TransactionData copyWith({
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    SyncStatus? syncStatus,
     int? id,
     Value<String?> remoteId = const Value.absent(),
     double? amount,
@@ -1767,11 +2199,15 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     DateTime? date,
     bool? isPrivate,
     String? ownerId,
+    String? vaultId,
     TransactionType? type,
     Value<String?> fromAccountId = const Value.absent(),
     Value<String?> toAccountId = const Value.absent(),
     Value<String?> categoryId = const Value.absent(),
   }) => TransactionData(
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
     id: id ?? this.id,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
     amount: amount ?? this.amount,
@@ -1779,6 +2215,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     date: date ?? this.date,
     isPrivate: isPrivate ?? this.isPrivate,
     ownerId: ownerId ?? this.ownerId,
+    vaultId: vaultId ?? this.vaultId,
     type: type ?? this.type,
     fromAccountId: fromAccountId.present
         ? fromAccountId.value
@@ -1788,6 +2225,11 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   );
   TransactionData copyWithCompanion(TransactionsCompanion data) {
     return TransactionData(
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
       id: data.id.present ? data.id.value : this.id,
       remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
       amount: data.amount.present ? data.amount.value : this.amount,
@@ -1795,6 +2237,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       date: data.date.present ? data.date.value : this.date,
       isPrivate: data.isPrivate.present ? data.isPrivate.value : this.isPrivate,
       ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      vaultId: data.vaultId.present ? data.vaultId.value : this.vaultId,
       type: data.type.present ? data.type.value : this.type,
       fromAccountId: data.fromAccountId.present
           ? data.fromAccountId.value
@@ -1811,6 +2254,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   @override
   String toString() {
     return (StringBuffer('TransactionData(')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
           ..write('id: $id, ')
           ..write('remoteId: $remoteId, ')
           ..write('amount: $amount, ')
@@ -1818,6 +2264,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
           ..write('date: $date, ')
           ..write('isPrivate: $isPrivate, ')
           ..write('ownerId: $ownerId, ')
+          ..write('vaultId: $vaultId, ')
           ..write('type: $type, ')
           ..write('fromAccountId: $fromAccountId, ')
           ..write('toAccountId: $toAccountId, ')
@@ -1828,6 +2275,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
 
   @override
   int get hashCode => Object.hash(
+    updatedAt,
+    deletedAt,
+    syncStatus,
     id,
     remoteId,
     amount,
@@ -1835,6 +2285,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     date,
     isPrivate,
     ownerId,
+    vaultId,
     type,
     fromAccountId,
     toAccountId,
@@ -1844,6 +2295,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is TransactionData &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.syncStatus == this.syncStatus &&
           other.id == this.id &&
           other.remoteId == this.remoteId &&
           other.amount == this.amount &&
@@ -1851,6 +2305,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
           other.date == this.date &&
           other.isPrivate == this.isPrivate &&
           other.ownerId == this.ownerId &&
+          other.vaultId == this.vaultId &&
           other.type == this.type &&
           other.fromAccountId == this.fromAccountId &&
           other.toAccountId == this.toAccountId &&
@@ -1858,6 +2313,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
 }
 
 class TransactionsCompanion extends UpdateCompanion<TransactionData> {
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<SyncStatus> syncStatus;
   final Value<int> id;
   final Value<String?> remoteId;
   final Value<double> amount;
@@ -1865,11 +2323,15 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
   final Value<DateTime> date;
   final Value<bool> isPrivate;
   final Value<String> ownerId;
+  final Value<String> vaultId;
   final Value<TransactionType> type;
   final Value<String?> fromAccountId;
   final Value<String?> toAccountId;
   final Value<String?> categoryId;
   const TransactionsCompanion({
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
     this.id = const Value.absent(),
     this.remoteId = const Value.absent(),
     this.amount = const Value.absent(),
@@ -1877,12 +2339,16 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     this.date = const Value.absent(),
     this.isPrivate = const Value.absent(),
     this.ownerId = const Value.absent(),
+    this.vaultId = const Value.absent(),
     this.type = const Value.absent(),
     this.fromAccountId = const Value.absent(),
     this.toAccountId = const Value.absent(),
     this.categoryId = const Value.absent(),
   });
   TransactionsCompanion.insert({
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
     this.id = const Value.absent(),
     this.remoteId = const Value.absent(),
     this.amount = const Value.absent(),
@@ -1890,6 +2356,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     required DateTime date,
     this.isPrivate = const Value.absent(),
     required String ownerId,
+    this.vaultId = const Value.absent(),
     required TransactionType type,
     this.fromAccountId = const Value.absent(),
     this.toAccountId = const Value.absent(),
@@ -1899,6 +2366,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
        ownerId = Value(ownerId),
        type = Value(type);
   static Insertable<TransactionData> custom({
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? syncStatus,
     Expression<int>? id,
     Expression<String>? remoteId,
     Expression<double>? amount,
@@ -1906,12 +2376,16 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     Expression<DateTime>? date,
     Expression<bool>? isPrivate,
     Expression<String>? ownerId,
+    Expression<String>? vaultId,
     Expression<int>? type,
     Expression<String>? fromAccountId,
     Expression<String>? toAccountId,
     Expression<String>? categoryId,
   }) {
     return RawValuesInsertable({
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
       if (id != null) 'id': id,
       if (remoteId != null) 'remote_id': remoteId,
       if (amount != null) 'amount': amount,
@@ -1919,6 +2393,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
       if (date != null) 'date': date,
       if (isPrivate != null) 'is_private': isPrivate,
       if (ownerId != null) 'owner_id': ownerId,
+      if (vaultId != null) 'vault_id': vaultId,
       if (type != null) 'type': type,
       if (fromAccountId != null) 'from_account_id': fromAccountId,
       if (toAccountId != null) 'to_account_id': toAccountId,
@@ -1927,6 +2402,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
   }
 
   TransactionsCompanion copyWith({
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<SyncStatus>? syncStatus,
     Value<int>? id,
     Value<String?>? remoteId,
     Value<double>? amount,
@@ -1934,12 +2412,16 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     Value<DateTime>? date,
     Value<bool>? isPrivate,
     Value<String>? ownerId,
+    Value<String>? vaultId,
     Value<TransactionType>? type,
     Value<String?>? fromAccountId,
     Value<String?>? toAccountId,
     Value<String?>? categoryId,
   }) {
     return TransactionsCompanion(
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
       id: id ?? this.id,
       remoteId: remoteId ?? this.remoteId,
       amount: amount ?? this.amount,
@@ -1947,6 +2429,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
       date: date ?? this.date,
       isPrivate: isPrivate ?? this.isPrivate,
       ownerId: ownerId ?? this.ownerId,
+      vaultId: vaultId ?? this.vaultId,
       type: type ?? this.type,
       fromAccountId: fromAccountId ?? this.fromAccountId,
       toAccountId: toAccountId ?? this.toAccountId,
@@ -1957,6 +2440,17 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<int>(
+        $TransactionsTable.$convertersyncStatus.toSql(syncStatus.value),
+      );
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -1978,6 +2472,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     if (ownerId.present) {
       map['owner_id'] = Variable<String>(ownerId.value);
     }
+    if (vaultId.present) {
+      map['vault_id'] = Variable<String>(vaultId.value);
+    }
     if (type.present) {
       map['type'] = Variable<int>(
         $TransactionsTable.$convertertype.toSql(type.value),
@@ -1998,6 +2495,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
   @override
   String toString() {
     return (StringBuffer('TransactionsCompanion(')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
           ..write('id: $id, ')
           ..write('remoteId: $remoteId, ')
           ..write('amount: $amount, ')
@@ -2005,10 +2505,641 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
           ..write('date: $date, ')
           ..write('isPrivate: $isPrivate, ')
           ..write('ownerId: $ownerId, ')
+          ..write('vaultId: $vaultId, ')
           ..write('type: $type, ')
           ..write('fromAccountId: $fromAccountId, ')
           ..write('toAccountId: $toAccountId, ')
           ..write('categoryId: $categoryId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OutboxEntriesTable extends OutboxEntries
+    with TableInfo<$OutboxEntriesTable, OutboxEntryData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OutboxEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _vaultIdMeta = const VerificationMeta(
+    'vaultId',
+  );
+  @override
+  late final GeneratedColumn<String> vaultId = GeneratedColumn<String>(
+    'vault_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<OutboxEntityType, int>
+  entityType = GeneratedColumn<int>(
+    'entity_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  ).withConverter<OutboxEntityType>($OutboxEntriesTable.$converterentityType);
+  static const VerificationMeta _entityRemoteIdMeta = const VerificationMeta(
+    'entityRemoteId',
+  );
+  @override
+  late final GeneratedColumn<String> entityRemoteId = GeneratedColumn<String>(
+    'entity_remote_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<OutboxOperation, int> operation =
+      GeneratedColumn<int>(
+        'operation',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<OutboxOperation>($OutboxEntriesTable.$converteroperation);
+  static const VerificationMeta _attemptsMeta = const VerificationMeta(
+    'attempts',
+  );
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+    'attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _nextAttemptAtMeta = const VerificationMeta(
+    'nextAttemptAt',
+  );
+  @override
+  late final GeneratedColumn<int> nextAttemptAt = GeneratedColumn<int>(
+    'next_attempt_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recentChangeAtMeta = const VerificationMeta(
+    'recentChangeAt',
+  );
+  @override
+  late final GeneratedColumn<int> recentChangeAt = GeneratedColumn<int>(
+    'recent_change_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    vaultId,
+    entityType,
+    entityRemoteId,
+    operation,
+    attempts,
+    nextAttemptAt,
+    lastError,
+    createdAt,
+    recentChangeAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'outbox_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OutboxEntryData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('vault_id')) {
+      context.handle(
+        _vaultIdMeta,
+        vaultId.isAcceptableOrUnknown(data['vault_id']!, _vaultIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_vaultIdMeta);
+    }
+    if (data.containsKey('entity_remote_id')) {
+      context.handle(
+        _entityRemoteIdMeta,
+        entityRemoteId.isAcceptableOrUnknown(
+          data['entity_remote_id']!,
+          _entityRemoteIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_entityRemoteIdMeta);
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(
+        _attemptsMeta,
+        attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
+      );
+    }
+    if (data.containsKey('next_attempt_at')) {
+      context.handle(
+        _nextAttemptAtMeta,
+        nextAttemptAt.isAcceptableOrUnknown(
+          data['next_attempt_at']!,
+          _nextAttemptAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('recent_change_at')) {
+      context.handle(
+        _recentChangeAtMeta,
+        recentChangeAt.isAcceptableOrUnknown(
+          data['recent_change_at']!,
+          _recentChangeAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_recentChangeAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OutboxEntryData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OutboxEntryData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      vaultId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}vault_id'],
+      )!,
+      entityType: $OutboxEntriesTable.$converterentityType.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}entity_type'],
+        )!,
+      ),
+      entityRemoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_remote_id'],
+      )!,
+      operation: $OutboxEntriesTable.$converteroperation.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}operation'],
+        )!,
+      ),
+      attempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempts'],
+      )!,
+      nextAttemptAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}next_attempt_at'],
+      ),
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      recentChangeAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}recent_change_at'],
+      )!,
+    );
+  }
+
+  @override
+  $OutboxEntriesTable createAlias(String alias) {
+    return $OutboxEntriesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<OutboxEntityType, int, int> $converterentityType =
+      const EnumIndexConverter<OutboxEntityType>(OutboxEntityType.values);
+  static JsonTypeConverter2<OutboxOperation, int, int> $converteroperation =
+      const EnumIndexConverter<OutboxOperation>(OutboxOperation.values);
+}
+
+class OutboxEntryData extends DataClass implements Insertable<OutboxEntryData> {
+  final int id;
+  final String vaultId;
+  final OutboxEntityType entityType;
+  final String entityRemoteId;
+  final OutboxOperation operation;
+
+  /// Intentos fallidos acumulados, usado para el backoff exponencial.
+  final int attempts;
+
+  /// Momento (epoch ms) a partir del cual se puede reintentar. `null` = ya.
+  final int? nextAttemptAt;
+  final String? lastError;
+  final int createdAt;
+  final int recentChangeAt;
+  const OutboxEntryData({
+    required this.id,
+    required this.vaultId,
+    required this.entityType,
+    required this.entityRemoteId,
+    required this.operation,
+    required this.attempts,
+    this.nextAttemptAt,
+    this.lastError,
+    required this.createdAt,
+    required this.recentChangeAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['vault_id'] = Variable<String>(vaultId);
+    {
+      map['entity_type'] = Variable<int>(
+        $OutboxEntriesTable.$converterentityType.toSql(entityType),
+      );
+    }
+    map['entity_remote_id'] = Variable<String>(entityRemoteId);
+    {
+      map['operation'] = Variable<int>(
+        $OutboxEntriesTable.$converteroperation.toSql(operation),
+      );
+    }
+    map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || nextAttemptAt != null) {
+      map['next_attempt_at'] = Variable<int>(nextAttemptAt);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    map['recent_change_at'] = Variable<int>(recentChangeAt);
+    return map;
+  }
+
+  OutboxEntriesCompanion toCompanion(bool nullToAbsent) {
+    return OutboxEntriesCompanion(
+      id: Value(id),
+      vaultId: Value(vaultId),
+      entityType: Value(entityType),
+      entityRemoteId: Value(entityRemoteId),
+      operation: Value(operation),
+      attempts: Value(attempts),
+      nextAttemptAt: nextAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextAttemptAt),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      createdAt: Value(createdAt),
+      recentChangeAt: Value(recentChangeAt),
+    );
+  }
+
+  factory OutboxEntryData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OutboxEntryData(
+      id: serializer.fromJson<int>(json['id']),
+      vaultId: serializer.fromJson<String>(json['vaultId']),
+      entityType: $OutboxEntriesTable.$converterentityType.fromJson(
+        serializer.fromJson<int>(json['entityType']),
+      ),
+      entityRemoteId: serializer.fromJson<String>(json['entityRemoteId']),
+      operation: $OutboxEntriesTable.$converteroperation.fromJson(
+        serializer.fromJson<int>(json['operation']),
+      ),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      nextAttemptAt: serializer.fromJson<int?>(json['nextAttemptAt']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      recentChangeAt: serializer.fromJson<int>(json['recentChangeAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'vaultId': serializer.toJson<String>(vaultId),
+      'entityType': serializer.toJson<int>(
+        $OutboxEntriesTable.$converterentityType.toJson(entityType),
+      ),
+      'entityRemoteId': serializer.toJson<String>(entityRemoteId),
+      'operation': serializer.toJson<int>(
+        $OutboxEntriesTable.$converteroperation.toJson(operation),
+      ),
+      'attempts': serializer.toJson<int>(attempts),
+      'nextAttemptAt': serializer.toJson<int?>(nextAttemptAt),
+      'lastError': serializer.toJson<String?>(lastError),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'recentChangeAt': serializer.toJson<int>(recentChangeAt),
+    };
+  }
+
+  OutboxEntryData copyWith({
+    int? id,
+    String? vaultId,
+    OutboxEntityType? entityType,
+    String? entityRemoteId,
+    OutboxOperation? operation,
+    int? attempts,
+    Value<int?> nextAttemptAt = const Value.absent(),
+    Value<String?> lastError = const Value.absent(),
+    int? createdAt,
+    int? recentChangeAt,
+  }) => OutboxEntryData(
+    id: id ?? this.id,
+    vaultId: vaultId ?? this.vaultId,
+    entityType: entityType ?? this.entityType,
+    entityRemoteId: entityRemoteId ?? this.entityRemoteId,
+    operation: operation ?? this.operation,
+    attempts: attempts ?? this.attempts,
+    nextAttemptAt: nextAttemptAt.present
+        ? nextAttemptAt.value
+        : this.nextAttemptAt,
+    lastError: lastError.present ? lastError.value : this.lastError,
+    createdAt: createdAt ?? this.createdAt,
+    recentChangeAt: recentChangeAt ?? this.recentChangeAt,
+  );
+  OutboxEntryData copyWithCompanion(OutboxEntriesCompanion data) {
+    return OutboxEntryData(
+      id: data.id.present ? data.id.value : this.id,
+      vaultId: data.vaultId.present ? data.vaultId.value : this.vaultId,
+      entityType: data.entityType.present
+          ? data.entityType.value
+          : this.entityType,
+      entityRemoteId: data.entityRemoteId.present
+          ? data.entityRemoteId.value
+          : this.entityRemoteId,
+      operation: data.operation.present ? data.operation.value : this.operation,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      nextAttemptAt: data.nextAttemptAt.present
+          ? data.nextAttemptAt.value
+          : this.nextAttemptAt,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      recentChangeAt: data.recentChangeAt.present
+          ? data.recentChangeAt.value
+          : this.recentChangeAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OutboxEntryData(')
+          ..write('id: $id, ')
+          ..write('vaultId: $vaultId, ')
+          ..write('entityType: $entityType, ')
+          ..write('entityRemoteId: $entityRemoteId, ')
+          ..write('operation: $operation, ')
+          ..write('attempts: $attempts, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('recentChangeAt: $recentChangeAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    vaultId,
+    entityType,
+    entityRemoteId,
+    operation,
+    attempts,
+    nextAttemptAt,
+    lastError,
+    createdAt,
+    recentChangeAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OutboxEntryData &&
+          other.id == this.id &&
+          other.vaultId == this.vaultId &&
+          other.entityType == this.entityType &&
+          other.entityRemoteId == this.entityRemoteId &&
+          other.operation == this.operation &&
+          other.attempts == this.attempts &&
+          other.nextAttemptAt == this.nextAttemptAt &&
+          other.lastError == this.lastError &&
+          other.createdAt == this.createdAt &&
+          other.recentChangeAt == this.recentChangeAt);
+}
+
+class OutboxEntriesCompanion extends UpdateCompanion<OutboxEntryData> {
+  final Value<int> id;
+  final Value<String> vaultId;
+  final Value<OutboxEntityType> entityType;
+  final Value<String> entityRemoteId;
+  final Value<OutboxOperation> operation;
+  final Value<int> attempts;
+  final Value<int?> nextAttemptAt;
+  final Value<String?> lastError;
+  final Value<int> createdAt;
+  final Value<int> recentChangeAt;
+  const OutboxEntriesCompanion({
+    this.id = const Value.absent(),
+    this.vaultId = const Value.absent(),
+    this.entityType = const Value.absent(),
+    this.entityRemoteId = const Value.absent(),
+    this.operation = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.recentChangeAt = const Value.absent(),
+  });
+  OutboxEntriesCompanion.insert({
+    this.id = const Value.absent(),
+    required String vaultId,
+    required OutboxEntityType entityType,
+    required String entityRemoteId,
+    required OutboxOperation operation,
+    this.attempts = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    required int createdAt,
+    required int recentChangeAt,
+  }) : vaultId = Value(vaultId),
+       entityType = Value(entityType),
+       entityRemoteId = Value(entityRemoteId),
+       operation = Value(operation),
+       createdAt = Value(createdAt),
+       recentChangeAt = Value(recentChangeAt);
+  static Insertable<OutboxEntryData> custom({
+    Expression<int>? id,
+    Expression<String>? vaultId,
+    Expression<int>? entityType,
+    Expression<String>? entityRemoteId,
+    Expression<int>? operation,
+    Expression<int>? attempts,
+    Expression<int>? nextAttemptAt,
+    Expression<String>? lastError,
+    Expression<int>? createdAt,
+    Expression<int>? recentChangeAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (vaultId != null) 'vault_id': vaultId,
+      if (entityType != null) 'entity_type': entityType,
+      if (entityRemoteId != null) 'entity_remote_id': entityRemoteId,
+      if (operation != null) 'operation': operation,
+      if (attempts != null) 'attempts': attempts,
+      if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
+      if (lastError != null) 'last_error': lastError,
+      if (createdAt != null) 'created_at': createdAt,
+      if (recentChangeAt != null) 'recent_change_at': recentChangeAt,
+    });
+  }
+
+  OutboxEntriesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? vaultId,
+    Value<OutboxEntityType>? entityType,
+    Value<String>? entityRemoteId,
+    Value<OutboxOperation>? operation,
+    Value<int>? attempts,
+    Value<int?>? nextAttemptAt,
+    Value<String?>? lastError,
+    Value<int>? createdAt,
+    Value<int>? recentChangeAt,
+  }) {
+    return OutboxEntriesCompanion(
+      id: id ?? this.id,
+      vaultId: vaultId ?? this.vaultId,
+      entityType: entityType ?? this.entityType,
+      entityRemoteId: entityRemoteId ?? this.entityRemoteId,
+      operation: operation ?? this.operation,
+      attempts: attempts ?? this.attempts,
+      nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
+      lastError: lastError ?? this.lastError,
+      createdAt: createdAt ?? this.createdAt,
+      recentChangeAt: recentChangeAt ?? this.recentChangeAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (vaultId.present) {
+      map['vault_id'] = Variable<String>(vaultId.value);
+    }
+    if (entityType.present) {
+      map['entity_type'] = Variable<int>(
+        $OutboxEntriesTable.$converterentityType.toSql(entityType.value),
+      );
+    }
+    if (entityRemoteId.present) {
+      map['entity_remote_id'] = Variable<String>(entityRemoteId.value);
+    }
+    if (operation.present) {
+      map['operation'] = Variable<int>(
+        $OutboxEntriesTable.$converteroperation.toSql(operation.value),
+      );
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (nextAttemptAt.present) {
+      map['next_attempt_at'] = Variable<int>(nextAttemptAt.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (recentChangeAt.present) {
+      map['recent_change_at'] = Variable<int>(recentChangeAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OutboxEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('vaultId: $vaultId, ')
+          ..write('entityType: $entityType, ')
+          ..write('entityRemoteId: $entityRemoteId, ')
+          ..write('operation: $operation, ')
+          ..write('attempts: $attempts, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('recentChangeAt: $recentChangeAt')
           ..write(')'))
         .toString();
   }
@@ -2020,6 +3151,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
+  late final $OutboxEntriesTable outboxEntries = $OutboxEntriesTable(this);
+  late final Index outboxEntityUnique = Index(
+    'outbox_entity_unique',
+    'CREATE UNIQUE INDEX outbox_entity_unique ON outbox_entries (vault_id, entity_type, entity_remote_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2028,11 +3164,16 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     accounts,
     categories,
     transactions,
+    outboxEntries,
+    outboxEntityUnique,
   ];
 }
 
 typedef $$AccountsTableCreateCompanionBuilder =
     AccountsCompanion Function({
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<SyncStatus> syncStatus,
       Value<int> id,
       Value<String?> remoteId,
       required String name,
@@ -2047,6 +3188,9 @@ typedef $$AccountsTableCreateCompanionBuilder =
     });
 typedef $$AccountsTableUpdateCompanionBuilder =
     AccountsCompanion Function({
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<SyncStatus> syncStatus,
       Value<int> id,
       Value<String?> remoteId,
       Value<String> name,
@@ -2069,6 +3213,22 @@ class $$AccountsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SyncStatus, SyncStatus, int> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -2134,6 +3294,21 @@ class $$AccountsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -2199,6 +3374,18 @@ class $$AccountsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SyncStatus, int> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => column,
+      );
+
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -2268,6 +3455,9 @@ class $$AccountsTableTableManager
               $$AccountsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
                 Value<String> name = const Value.absent(),
@@ -2280,6 +3470,9 @@ class $$AccountsTableTableManager
                 Value<String> ownerId = const Value.absent(),
                 Value<String> vaultId = const Value.absent(),
               }) => AccountsCompanion(
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
                 id: id,
                 remoteId: remoteId,
                 name: name,
@@ -2294,6 +3487,9 @@ class $$AccountsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
                 required String name,
@@ -2306,6 +3502,9 @@ class $$AccountsTableTableManager
                 required String ownerId,
                 Value<String> vaultId = const Value.absent(),
               }) => AccountsCompanion.insert(
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
                 id: id,
                 remoteId: remoteId,
                 name: name,
@@ -2342,6 +3541,9 @@ typedef $$AccountsTableProcessedTableManager =
     >;
 typedef $$CategoriesTableCreateCompanionBuilder =
     CategoriesCompanion Function({
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<SyncStatus> syncStatus,
       Value<int> id,
       Value<String?> remoteId,
       required String name,
@@ -2357,6 +3559,9 @@ typedef $$CategoriesTableCreateCompanionBuilder =
     });
 typedef $$CategoriesTableUpdateCompanionBuilder =
     CategoriesCompanion Function({
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<SyncStatus> syncStatus,
       Value<int> id,
       Value<String?> remoteId,
       Value<String> name,
@@ -2380,6 +3585,22 @@ class $$CategoriesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SyncStatus, SyncStatus, int> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -2450,6 +3671,21 @@ class $$CategoriesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -2520,6 +3756,18 @@ class $$CategoriesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SyncStatus, int> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => column,
+      );
+
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -2596,6 +3844,9 @@ class $$CategoriesTableTableManager
               $$CategoriesTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
                 Value<String> name = const Value.absent(),
@@ -2609,6 +3860,9 @@ class $$CategoriesTableTableManager
                 Value<String> ownerId = const Value.absent(),
                 Value<String> vaultId = const Value.absent(),
               }) => CategoriesCompanion(
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
                 id: id,
                 remoteId: remoteId,
                 name: name,
@@ -2624,6 +3878,9 @@ class $$CategoriesTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
                 required String name,
@@ -2637,6 +3894,9 @@ class $$CategoriesTableTableManager
                 required String ownerId,
                 Value<String> vaultId = const Value.absent(),
               }) => CategoriesCompanion.insert(
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
                 id: id,
                 remoteId: remoteId,
                 name: name,
@@ -2677,6 +3937,9 @@ typedef $$CategoriesTableProcessedTableManager =
     >;
 typedef $$TransactionsTableCreateCompanionBuilder =
     TransactionsCompanion Function({
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<SyncStatus> syncStatus,
       Value<int> id,
       Value<String?> remoteId,
       Value<double> amount,
@@ -2684,6 +3947,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       required DateTime date,
       Value<bool> isPrivate,
       required String ownerId,
+      Value<String> vaultId,
       required TransactionType type,
       Value<String?> fromAccountId,
       Value<String?> toAccountId,
@@ -2691,6 +3955,9 @@ typedef $$TransactionsTableCreateCompanionBuilder =
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
     TransactionsCompanion Function({
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<SyncStatus> syncStatus,
       Value<int> id,
       Value<String?> remoteId,
       Value<double> amount,
@@ -2698,6 +3965,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<DateTime> date,
       Value<bool> isPrivate,
       Value<String> ownerId,
+      Value<String> vaultId,
       Value<TransactionType> type,
       Value<String?> fromAccountId,
       Value<String?> toAccountId,
@@ -2713,6 +3981,22 @@ class $$TransactionsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SyncStatus, SyncStatus, int> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -2748,6 +4032,11 @@ class $$TransactionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get vaultId => $composableBuilder(
+    column: $table.vaultId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnWithTypeConverterFilters<TransactionType, TransactionType, int>
   get type => $composableBuilder(
     column: $table.type,
@@ -2779,6 +4068,21 @@ class $$TransactionsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -2814,6 +4118,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get vaultId => $composableBuilder(
+    column: $table.vaultId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get type => $composableBuilder(
     column: $table.type,
     builder: (column) => ColumnOrderings(column),
@@ -2844,6 +4153,18 @@ class $$TransactionsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SyncStatus, int> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => column,
+      );
+
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -2864,6 +4185,9 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<String> get ownerId =>
       $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get vaultId =>
+      $composableBuilder(column: $table.vaultId, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<TransactionType, int> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
@@ -2915,6 +4239,9 @@ class $$TransactionsTableTableManager
               $$TransactionsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
                 Value<double> amount = const Value.absent(),
@@ -2922,11 +4249,15 @@ class $$TransactionsTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<bool> isPrivate = const Value.absent(),
                 Value<String> ownerId = const Value.absent(),
+                Value<String> vaultId = const Value.absent(),
                 Value<TransactionType> type = const Value.absent(),
                 Value<String?> fromAccountId = const Value.absent(),
                 Value<String?> toAccountId = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
               }) => TransactionsCompanion(
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
                 id: id,
                 remoteId: remoteId,
                 amount: amount,
@@ -2934,6 +4265,7 @@ class $$TransactionsTableTableManager
                 date: date,
                 isPrivate: isPrivate,
                 ownerId: ownerId,
+                vaultId: vaultId,
                 type: type,
                 fromAccountId: fromAccountId,
                 toAccountId: toAccountId,
@@ -2941,6 +4273,9 @@ class $$TransactionsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
                 Value<int> id = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
                 Value<double> amount = const Value.absent(),
@@ -2948,11 +4283,15 @@ class $$TransactionsTableTableManager
                 required DateTime date,
                 Value<bool> isPrivate = const Value.absent(),
                 required String ownerId,
+                Value<String> vaultId = const Value.absent(),
                 required TransactionType type,
                 Value<String?> fromAccountId = const Value.absent(),
                 Value<String?> toAccountId = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
               }) => TransactionsCompanion.insert(
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
                 id: id,
                 remoteId: remoteId,
                 amount: amount,
@@ -2960,6 +4299,7 @@ class $$TransactionsTableTableManager
                 date: date,
                 isPrivate: isPrivate,
                 ownerId: ownerId,
+                vaultId: vaultId,
                 type: type,
                 fromAccountId: fromAccountId,
                 toAccountId: toAccountId,
@@ -2990,6 +4330,306 @@ typedef $$TransactionsTableProcessedTableManager =
       TransactionData,
       PrefetchHooks Function()
     >;
+typedef $$OutboxEntriesTableCreateCompanionBuilder =
+    OutboxEntriesCompanion Function({
+      Value<int> id,
+      required String vaultId,
+      required OutboxEntityType entityType,
+      required String entityRemoteId,
+      required OutboxOperation operation,
+      Value<int> attempts,
+      Value<int?> nextAttemptAt,
+      Value<String?> lastError,
+      required int createdAt,
+      required int recentChangeAt,
+    });
+typedef $$OutboxEntriesTableUpdateCompanionBuilder =
+    OutboxEntriesCompanion Function({
+      Value<int> id,
+      Value<String> vaultId,
+      Value<OutboxEntityType> entityType,
+      Value<String> entityRemoteId,
+      Value<OutboxOperation> operation,
+      Value<int> attempts,
+      Value<int?> nextAttemptAt,
+      Value<String?> lastError,
+      Value<int> createdAt,
+      Value<int> recentChangeAt,
+    });
+
+class $$OutboxEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $OutboxEntriesTable> {
+  $$OutboxEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get vaultId => $composableBuilder(
+    column: $table.vaultId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<OutboxEntityType, OutboxEntityType, int>
+  get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get entityRemoteId => $composableBuilder(
+    column: $table.entityRemoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<OutboxOperation, OutboxOperation, int>
+  get operation => $composableBuilder(
+    column: $table.operation,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get recentChangeAt => $composableBuilder(
+    column: $table.recentChangeAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OutboxEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $OutboxEntriesTable> {
+  $$OutboxEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get vaultId => $composableBuilder(
+    column: $table.vaultId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityRemoteId => $composableBuilder(
+    column: $table.entityRemoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get operation => $composableBuilder(
+    column: $table.operation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+    column: $table.attempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get recentChangeAt => $composableBuilder(
+    column: $table.recentChangeAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OutboxEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OutboxEntriesTable> {
+  $$OutboxEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get vaultId =>
+      $composableBuilder(column: $table.vaultId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<OutboxEntityType, int> get entityType =>
+      $composableBuilder(
+        column: $table.entityType,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get entityRemoteId => $composableBuilder(
+    column: $table.entityRemoteId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<OutboxOperation, int> get operation =>
+      $composableBuilder(column: $table.operation, builder: (column) => column);
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<int> get nextAttemptAt => $composableBuilder(
+    column: $table.nextAttemptAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get recentChangeAt => $composableBuilder(
+    column: $table.recentChangeAt,
+    builder: (column) => column,
+  );
+}
+
+class $$OutboxEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OutboxEntriesTable,
+          OutboxEntryData,
+          $$OutboxEntriesTableFilterComposer,
+          $$OutboxEntriesTableOrderingComposer,
+          $$OutboxEntriesTableAnnotationComposer,
+          $$OutboxEntriesTableCreateCompanionBuilder,
+          $$OutboxEntriesTableUpdateCompanionBuilder,
+          (
+            OutboxEntryData,
+            BaseReferences<_$AppDatabase, $OutboxEntriesTable, OutboxEntryData>,
+          ),
+          OutboxEntryData,
+          PrefetchHooks Function()
+        > {
+  $$OutboxEntriesTableTableManager(_$AppDatabase db, $OutboxEntriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OutboxEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OutboxEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OutboxEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> vaultId = const Value.absent(),
+                Value<OutboxEntityType> entityType = const Value.absent(),
+                Value<String> entityRemoteId = const Value.absent(),
+                Value<OutboxOperation> operation = const Value.absent(),
+                Value<int> attempts = const Value.absent(),
+                Value<int?> nextAttemptAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> recentChangeAt = const Value.absent(),
+              }) => OutboxEntriesCompanion(
+                id: id,
+                vaultId: vaultId,
+                entityType: entityType,
+                entityRemoteId: entityRemoteId,
+                operation: operation,
+                attempts: attempts,
+                nextAttemptAt: nextAttemptAt,
+                lastError: lastError,
+                createdAt: createdAt,
+                recentChangeAt: recentChangeAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String vaultId,
+                required OutboxEntityType entityType,
+                required String entityRemoteId,
+                required OutboxOperation operation,
+                Value<int> attempts = const Value.absent(),
+                Value<int?> nextAttemptAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                required int createdAt,
+                required int recentChangeAt,
+              }) => OutboxEntriesCompanion.insert(
+                id: id,
+                vaultId: vaultId,
+                entityType: entityType,
+                entityRemoteId: entityRemoteId,
+                operation: operation,
+                attempts: attempts,
+                nextAttemptAt: nextAttemptAt,
+                lastError: lastError,
+                createdAt: createdAt,
+                recentChangeAt: recentChangeAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OutboxEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OutboxEntriesTable,
+      OutboxEntryData,
+      $$OutboxEntriesTableFilterComposer,
+      $$OutboxEntriesTableOrderingComposer,
+      $$OutboxEntriesTableAnnotationComposer,
+      $$OutboxEntriesTableCreateCompanionBuilder,
+      $$OutboxEntriesTableUpdateCompanionBuilder,
+      (
+        OutboxEntryData,
+        BaseReferences<_$AppDatabase, $OutboxEntriesTable, OutboxEntryData>,
+      ),
+      OutboxEntryData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3000,4 +4640,6 @@ class $AppDatabaseManager {
       $$CategoriesTableTableManager(_db, _db.categories);
   $$TransactionsTableTableManager get transactions =>
       $$TransactionsTableTableManager(_db, _db.transactions);
+  $$OutboxEntriesTableTableManager get outboxEntries =>
+      $$OutboxEntriesTableTableManager(_db, _db.outboxEntries);
 }

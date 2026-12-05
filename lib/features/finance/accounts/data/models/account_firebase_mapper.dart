@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/firestore_dates.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:flutter/material.dart';
 
@@ -12,11 +13,12 @@ extension AccountFirebaseMapper on AccountEntity {
       'ownerId': ownerId.isNotEmpty ? ownerId : fallbackOwnerId,
       'name': name,
       'iconCode': icon.codePoint,
-      'colorHex': color.value.toRadixString(16),
+      'colorHex': color.toARGB32().toRadixString(16),
       'balance': balance,
       'type': type.name,
       'isPrivate': isPrivate,
-      'updatedAt': DateTime.now().toIso8601String(),
+      'updatedAt': serializeRemoteDate(updatedAt ?? DateTime.now().toUtc()),
+      'deletedAt': serializeRemoteDate(deletedAt),
     };
   }
 
@@ -37,8 +39,9 @@ extension AccountFirebaseMapper on AccountEntity {
         (e) => e.name == map['type'],
         orElse: () => AccountType.cash,
       ),
-
       isPrivate: map['isPrivate'] ?? false,
+      updatedAt: parseRemoteDate(map['updatedAt']),
+      deletedAt: parseRemoteDate(map['deletedAt']),
     );
   }
 }

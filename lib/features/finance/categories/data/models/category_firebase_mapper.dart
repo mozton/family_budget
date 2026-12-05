@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/firestore_dates.dart';
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:flutter/material.dart';
 
@@ -12,12 +13,13 @@ extension CategoryFirebaseMapper on CategoryEntity {
       'ownerId': ownerId.isNotEmpty ? ownerId : fallbackOwnerId,
       'name': name,
       'iconCode': icon.codePoint,
-      'colorHex': color?.value.toRadixString(16), // puede ser null
+      'colorHex': color?.toARGB32().toRadixString(16), // puede ser null
       'type': type?.name,
       'currentAmount': currentAmount,
       'targetAmount': targetAmount,
       'isPrivate': isPrivate,
-      'updatedAt': DateTime.now().toIso8601String(),
+      'updatedAt': serializeRemoteDate(updatedAt ?? DateTime.now().toUtc()),
+      'deletedAt': serializeRemoteDate(deletedAt),
     };
   }
 
@@ -47,6 +49,8 @@ extension CategoryFirebaseMapper on CategoryEntity {
       currentAmount: (map['currentAmount'] ?? 0).toDouble(),
       targetAmount: map['targetAmount']?.toDouble(),
       isPrivate: map['isPrivate'] ?? false,
+      updatedAt: parseRemoteDate(map['updatedAt']),
+      deletedAt: parseRemoteDate(map['deletedAt']),
     );
   }
 }

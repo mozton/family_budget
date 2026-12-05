@@ -1,0 +1,103 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function vaultData(vaultId) {
+      return get(/databases/$(database)/documents/vaults/$(vaultId)).data;
+    }
+
+    function isMember(vaultId) {
+      return signedIn() && request.auth.uid in vaultData(vaultId).memberIds;
+    }
+
+    function isOwner(vaultId) {
+      return signedIn() && vaultData(vaultId).ownerId == request.auth.uid;
+    }
+
+    function inviteData(code) {
+      return get(/databases/$(database)/documents/vaultInvites/$(code)).data;
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /vaults/{vaultId} {
+      // El id es un UUID no adivinable. Se permite get para poder resolver
+      // el vault al que apunta un código de invitación.
+      allow get: if signedIn();
+      allow list: if signedIn()
+        && resource.data.memberIds is list
+        && request.auth.uid in resource.data.memberIds;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds.size() == 1
+        && request.resource.data.memberIds[0] == request.auth.uid;
+
+      allow update: if isOwner(vaultId) || (
+        signedIn()
+        && request.resource.data.lastJoinCode is string
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['memberIds', 'lastJoinCode', 'updatedAt'])
+        && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+        && request.resource.data.memberIds.size()
+          == resource.data.memberIds.size() + 1
+        && request.auth.uid in request.resource.data.memberIds
+        && exists(
+          /databases/$(database)/documents/vaultInvites/$(request.resource.data.lastJoinCode)
+        )
+        && inviteData(request.resource.data.lastJoinCode).vaultId == vaultId
+        && inviteData(request.resource.data.lastJoinCode).ownerId
+          == resource.data.ownerId
+        && inviteData(request.resource.data.lastJoinCode).expiresAt > request.time
+      );
+
+      allow delete: if isOwner(vaultId);
+
+      match /members/{memberId} {
+        allow read: if isMember(vaultId);
+        allow write: if isOwner(vaultId)
+          || (signedIn() && request.auth.uid == memberId);
+      }
+
+      // Reglas base para la Fase 3. La privacidad por documento se afina
+      // cuando conectemos la sincronización de datos financieros.
+      match /accounts/{accountId} {
+        allow read, write: if isMember(vaultId);
+      }
+      match /categories/{categoryId} {
+        allow read, write: if isMember(vaultId);
+      }
+      match /transactions/{transactionId} {
+        allow read: if isMember(vaultId)
+          && (resource.data.isPrivate == false
+            || resource.data.ownerId == request.auth.uid);
+        allow create: if isMember(vaultId)
+          && request.resource.data.ownerId == request.auth.uid;
+        allow update: if isMember(vaultId)
+          && (resource.data.isPrivate == false
+            || resource.data.ownerId == request.auth.uid)
+          && request.resource.data.ownerId == resource.data.ownerId;
+        allow delete: if isMember(vaultId)
+          && (resource.data.isPrivate == false
+            || resource.data.ownerId == request.auth.uid);
+      }
+    }
+
+    match /vaultInvites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.vaultId is string
+        && request.resource.data.expiresAt > request.time;
+      allow update, delete: if signedIn()
+        && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}

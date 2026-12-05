@@ -13,6 +13,12 @@ abstract class TransactionEntity {
   final String ownerId;
   final String? vaultId;
 
+  /// Última modificación conocida (UTC).
+  final DateTime? updatedAt;
+
+  /// Fecha del borrado lógico, `null` si el movimiento está vivo.
+  final DateTime? deletedAt;
+
   CategoryType? get categoryType;
 
   const TransactionEntity({
@@ -24,7 +30,11 @@ abstract class TransactionEntity {
     required this.isPrivate,
     required this.ownerId,
     this.vaultId,
+    this.updatedAt,
+    this.deletedAt,
   });
+
+  bool get isDeleted => deletedAt != null;
 
   TransactionEntity copyWith({
     final String? id,
@@ -38,5 +48,7 @@ abstract class TransactionEntity {
 
     final String? ownerId,
     final String? vaultId,
+    final DateTime? updatedAt,
+    final DateTime? deletedAt,
   });
 }

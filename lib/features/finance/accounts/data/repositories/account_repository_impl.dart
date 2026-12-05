@@ -2,71 +2,59 @@ import 'package:family_budget/features/finance/accounts/data/datasources/account
 import 'package:family_budget/features/finance/accounts/data/datasources/account_remote_datasource.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:family_budget/features/finance/accounts/domain/repositories/account_repository.dart';
+import 'package:family_budget/features/finance/sync/data/sync_engine.dart';
+import 'package:flutter/foundation.dart';
 
 class AccountRepositoryImpl implements AccountRepository {
   final AccountLocalDataSource localDataSource;
   final AccountRemoteDataSource remoteDataSource;
+  final SyncEngine? syncEngine;
+  final String vaultId;
 
   AccountRepositoryImpl({
     required this.localDataSource,
     required this.remoteDataSource,
+    this.syncEngine,
+    this.vaultId = '',
   });
 
   @override
   Future<void> saveAccount(AccountEntity account) async {
-    // 1. Guardamos localmente (Drift) para que la UI reaccione rápido
     await localDataSource.saveAccount(account);
-
-    // 2. Intentamos subir a Firebase en segundo plano
-    //   try {
-    //     // CORRECCIÓN: Usamos el método que definimos en el RemoteDataSource
-    //     await remoteDataSource.saveAccountToCloud(account);
-    //   } catch (e) {
-    //     print("Error subiendo cuenta a Firebase: $e");
-    //   }
+    _requestSync();
   }
 
   @override
   Future<List<AccountEntity>> getAccounts() async {
-    // 1. Opcional pero Recomendado: Sincronización silenciosa
-    // Intentamos traer de Firebase y guardar en local por si es una instalación nueva
-    // try {
-    // final remoteAccounts = await remoteDataSource.getAccounts();
-    // for (var acc in remoteAccounts) {
-    // await localDataSource.saveAccount(acc);
-    // }
-    // } catch (e) {
-    //   print("No se pudo sincronizar de Firebase (trabajando offline): $e");
-    // }
-
-    // 2. Siempre devolvemos lo que hay en la base local (Es la fuente de la verdad)
-    return await localDataSource.getAccounts();
+    if (vaultId.isNotEmpty) {
+      try {
+        final snapshot = await remoteDataSource.fetchAccounts();
+        final result = await localDataSource.applyRemoteAccounts(snapshot);
+        debugPrint('Cuentas reconciliadas: $result');
+      } catch (e) {
+        debugPrint('No se pudo sincronizar cuentas desde Firestore: $e');
+      }
+    }
+    return localDataSource.getAccounts();
   }
 
   @override
   Future<void> updateAccount(AccountEntity account) async {
-    // 1. Actualizamos localmente (Drift)
     await localDataSource.updateAccount(account);
-
-    // // 2. Actualizamos en Firebase en segundo plano
-    // try {
-    //   // CORRECCIÓN: Usamos el método de update
-    //   await remoteDataSource.updateAccount(account);
-    // } catch (e) {
-    //   print("Error actualizando cuenta en Firebase: $e");
-    // }
+    _requestSync();
   }
 
   @override
   Future<void> deleteAccount(String id) async {
-    // 1. Eliminamos localmente
     await localDataSource.deleteAccount(id);
+    _requestSync();
+  }
 
-    // 2. ACTUALIZADO: Eliminamos de Firebase
-    // try {
-    //   await remoteDataSource.deleteAccount(id);
-    // } catch (e) {
-    //   print("Error eliminando cuenta en Firebase: $e");
-    // }
+  void _requestSync() {
+    try {
+      syncEngine?.requestSync();
+    } catch (e) {
+      debugPrint('No se pudo programar la sincronización: $e');
+    }
   }
 }

@@ -20,9 +20,8 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   final UpdateTransactionUseCase updateTransaction;
   final DeleteTransactionUseCase deleteTransaction;
 
-  // TODO: reemplazar por el usuario/vault real cuando exista autenticación.
-  static const String _ownerId = 'zamir_uid';
-  static const String _vaultId = 'vault_12345';
+  final String ownerId;
+  final String vaultId;
 
   TransactionBloc({
     required this.createIncome,
@@ -31,6 +30,8 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     required this.getTransactions,
     required this.updateTransaction,
     required this.deleteTransaction,
+    this.ownerId = 'zamir_uid',
+    this.vaultId = '',
   }) : super(const TransactionState()) {
     on<LoadTransactionsEvent>(_onLoad);
     on<AddIncomeEvent>(_onAddIncome);
@@ -58,10 +59,10 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
       note: event.note,
       date: event.date,
       isPrivate: event.isPrivate,
-      ownerId: _ownerId,
-      vaultId: _vaultId,
-      accountId: event.account.id,
-      categoryId: event.category.id,
+      ownerId: ownerId,
+      vaultId: vaultId,
+      accountId: event.account.remoteId,
+      categoryId: event.category.remoteId,
     );
     await _runMutation(
       emit: emit,
@@ -81,10 +82,10 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
       note: event.note,
       date: event.date,
       isPrivate: event.isPrivate,
-      ownerId: _ownerId,
-      vaultId: _vaultId,
-      accountId: event.account.id,
-      categoryId: event.category.id,
+      ownerId: ownerId,
+      vaultId: vaultId,
+      accountId: event.account.remoteId,
+      categoryId: event.category.remoteId,
     );
     await _runMutation(
       emit: emit,
@@ -104,10 +105,10 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
       note: event.note,
       date: event.date,
       isPrivate: event.isPrivate,
-      ownerId: _ownerId,
-      vaultId: _vaultId,
-      fromAccountId: event.sourceAccount.id,
-      toAccountId: event.destinationAccount.id,
+      ownerId: ownerId,
+      vaultId: vaultId,
+      fromAccountId: event.sourceAccount.remoteId,
+      toAccountId: event.destinationAccount.remoteId,
     );
     await _runMutation(
       emit: emit,

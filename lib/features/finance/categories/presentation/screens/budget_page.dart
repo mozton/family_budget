@@ -2,6 +2,8 @@ import 'package:family_budget/features/finance/categories/domain/entities/catego
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
 import 'package:family_budget/features/finance/categories/presentation/widgets/expense_by_category.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -20,6 +22,20 @@ class BudgetPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<CategoryBloc, CategoryState>(
       builder: (context, state) {
+        final transactionState = context.watch<TransactionBloc>().state;
+        final now = DateTime.now();
+        final monthlyExpenses = transactionState.transactions
+            .whereType<ExpenseEntity>()
+            .where(
+              (transaction) =>
+                  transaction.date.year == now.year &&
+                  transaction.date.month == now.month,
+            )
+            .toList();
+        final totalSpent = monthlyExpenses.fold<double>(
+          0,
+          (sum, transaction) => sum + transaction.amount,
+        );
         final categories = state.categories
             .where((e) => e.type == CategoryType.expense)
             .toList();
@@ -29,6 +45,9 @@ class BudgetPage extends StatelessWidget {
             categoryTotalLimit += e.targetAmount ?? 0;
           }
         }
+        final budgetPercent = categoryTotalLimit > 0
+            ? (totalSpent / categoryTotalLimit).clamp(0.0, 1.0)
+            : 0.0;
         return Scaffold(
           backgroundColor: background,
           body: SafeArea(
@@ -40,43 +59,54 @@ class BudgetPage extends StatelessWidget {
                   const SizedBox(height: 20),
                   _buildHeader(),
                   const SizedBox(height: 30),
-                  _buildSummaryCard(10, categoryTotalLimit, 0.3),
+                  _buildSummaryCard(
+                    totalSpent,
+                    categoryTotalLimit,
+                    budgetPercent,
+                  ),
                   const SizedBox(height: 30),
                   _buildSectionTitle(),
                   const SizedBox(height: 20),
-                  Column(
-                    children: [
-                      ListView.builder(
-                        physics: NeverScrollableScrollPhysics(),
-                        shrinkWrap: true,
-                        itemCount: categories.length,
-                        itemBuilder: (context, index) {
-                          final category = categories[index];
+                  if (categories.isEmpty)
+                    _buildEmptyCategories()
+                  else
+                    Column(
+                      children: [
+                        ListView.builder(
+                          physics: NeverScrollableScrollPhysics(),
+                          shrinkWrap: true,
+                          itemCount: categories.length,
+                          itemBuilder: (context, index) {
+                            final category = categories[index];
+                            final spent = monthlyExpenses
+                                .where(
+                                  (transaction) =>
+                                      transaction.categoryId == category.id ||
+                                      transaction.categoryId ==
+                                          category.remoteId,
+                                )
+                                .fold<double>(
+                                  0,
+                                  (sum, transaction) =>
+                                      sum + transaction.amount,
+                                );
+                            final limit = category.targetAmount ?? 0;
 
-                          return ExpenseByCategory(
-                            spent: double.parse(
-                              category.currentAmount.toString(),
-                            ),
-                            limit: double.parse(
-                              category.targetAmount.toString(),
-                            ),
-                            isOver:
-                                double.parse(
-                                  category.currentAmount.toString(),
-                                ) >
-                                double.parse(category.targetAmount.toString()),
-
-                            color: category.color ?? Colors.pink,
-                            icon: category.icon,
-                            name: category.name,
-                            type: category.type!,
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                            return ExpenseByCategory(
+                              spent: spent,
+                              limit: limit,
+                              isOver: spent > limit,
+                              color: category.color ?? Colors.pink,
+                              icon: category.icon,
+                              name: category.name,
+                              type: category.type!,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 20),
-                  _buildAddExpenseCategoryButton(),
+                  _buildAddExpenseCategoryButton(context),
                   const SizedBox(height: 100), // Espacio para el navbar
                 ],
               ),
@@ -84,6 +114,41 @@ class BudgetPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildEmptyCategories() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.category_outlined, size: 36, color: Colors.grey[300]),
+          const SizedBox(height: 10),
+          Text(
+            'Aún no tienes categorías de gasto',
+            style: GoogleFonts.quicksand(
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[500],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Crea una para empezar a controlar tu presupuesto mensual.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.quicksand(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey[400],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -194,7 +259,7 @@ class BudgetPage extends StatelessWidget {
                 ),
               ),
               FractionallySizedBox(
-                widthFactor: 0.3,
+                widthFactor: percent.clamp(0.0, 1.0),
                 child: Container(
                   height: 10,
                   decoration: BoxDecoration(
@@ -244,46 +309,55 @@ class BudgetPage extends StatelessWidget {
     );
   }
 
-  Widget _buildAddExpenseCategoryButton() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      decoration: BoxDecoration(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(
-          color: Colors.grey[200]!,
-          width: 2,
-          style: BorderStyle.solid,
+  Widget _buildAddExpenseCategoryButton(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.pushNamed(
+          context,
+          '/new_category',
+          arguments: {'type': 'expense'},
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(32),
+          border: Border.all(
+            color: Colors.grey[200]!,
+            width: 2,
+            style: BorderStyle.solid,
+          ),
         ),
-      ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                ),
-              ],
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              child: const Icon(Icons.add_chart_rounded, color: Colors.grey),
             ),
-            child: const Icon(Icons.add_chart_rounded, color: Colors.grey),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            "AÑADIR CATEGORÍA DE GASTO",
-            style: GoogleFonts.quicksand(
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey[400],
-              letterSpacing: 1.2,
+            const SizedBox(height: 12),
+            Text(
+              "AÑADIR CATEGORÍA DE GASTO",
+              style: GoogleFonts.quicksand(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey[400],
+                letterSpacing: 1.2,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

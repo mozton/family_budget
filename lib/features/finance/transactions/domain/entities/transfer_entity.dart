@@ -15,10 +15,13 @@ class TransferEntity extends TransactionEntity {
     required super.isPrivate,
     required super.ownerId,
     super.vaultId,
+    super.updatedAt,
+    super.deletedAt,
     required this.fromAccountId,
     required this.toAccountId,
   });
 
+  @override
   CategoryType? get categoryType => null;
 
   @override
@@ -31,6 +34,8 @@ class TransferEntity extends TransactionEntity {
     bool? isPrivate,
     String? ownerId,
     String? vaultId,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
     String? fromAccountId,
     String? toAccountId,
   }) {
@@ -43,6 +48,8 @@ class TransferEntity extends TransactionEntity {
       isPrivate: isPrivate ?? this.isPrivate,
       ownerId: ownerId ?? this.ownerId,
       vaultId: vaultId ?? this.vaultId,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       fromAccountId: fromAccountId ?? this.fromAccountId,
       toAccountId: toAccountId ?? this.toAccountId,
     );

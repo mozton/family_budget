@@ -1,0 +1,138 @@
+import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
+import 'package:family_budget/features/finance/categories/domain/repositories/category_reposiroty.dart';
+import 'package:family_budget/features/finance/categories/domain/usercases/delete_category.dart';
+import 'package:family_budget/features/finance/categories/domain/usercases/get_category.dart';
+import 'package:family_budget/features/finance/categories/domain/usercases/save_category.dart';
+import 'package:family_budget/features/finance/categories/domain/usercases/update_category.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
+import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
+import 'package:family_budget/features/finance/categories/presentation/screens/budget_page.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/repositories/transaction_repository.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/create_expense.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/create_income.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/create_transfer.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/delete_transaction.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/get_transactions.dart';
+import 'package:family_budget/features/finance/transactions/domain/usecases/update_transaction.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+void main() {
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  testWidgets('Presupuesto usa gastos reales del mes', (tester) async {
+    final category = CategoryEntity(
+      id: '1',
+      remoteId: 'category-1',
+      name: 'Comida',
+      icon: Icons.restaurant,
+      color: const Color(0xFFEF4444),
+      type: CategoryType.expense,
+      currentAmount: 250,
+      targetAmount: 1000,
+      ownerId: 'uid-1',
+      vaultId: 'vault-1',
+    );
+    final categoryRepository = _FakeCategoryRepository([category]);
+    final transactionRepository = _FakeTransactionRepository([
+      ExpenseEntity(
+        id: '1',
+        remoteId: 'tx-1',
+        amount: 250,
+        note: 'súper',
+        date: DateTime.now(),
+        isPrivate: false,
+        ownerId: 'uid-1',
+        vaultId: 'vault-1',
+        accountId: 'account-1',
+        categoryId: 'category-1',
+      ),
+    ]);
+
+    final categoryBloc = CategoryBloc(
+      CategoryState(),
+      SaveCategory(categoryRepository),
+      GetCategories(categoryRepository),
+      DeleteCategory(categoryRepository),
+      UpdateCategory(categoryRepository),
+    )..add(LoadCategoriesEvent());
+    final transactionBloc = TransactionBloc(
+      createIncome: CreateIncomeUseCase(transactionRepository),
+      createExpense: CreateExpenseUseCase(transactionRepository),
+      createTransfer: CreateTransferUseCase(transactionRepository),
+      getTransactions: GetTransactionsUseCase(transactionRepository),
+      updateTransaction: UpdateTransactionUseCase(transactionRepository),
+      deleteTransaction: DeleteTransactionUseCase(transactionRepository),
+    )..add(const LoadTransactionsEvent());
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider(create: (_) => categoryBloc),
+          BlocProvider(create: (_) => transactionBloc),
+        ],
+        child: const MaterialApp(home: BudgetPage()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('TOTAL GASTADO'), findsOneWidget);
+    expect(find.text('Límite: \$1,000'), findsOneWidget);
+    expect(find.text('Comida'), findsOneWidget);
+    expect(find.text('\$250'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _FakeCategoryRepository implements CategoryRepository {
+  final List<CategoryEntity> categories;
+
+  _FakeCategoryRepository(this.categories);
+
+  @override
+  Future<void> deleteCategory(String id) async {}
+
+  @override
+  Future<List<CategoryEntity>> getCategories() async => List.of(categories);
+
+  @override
+  Future<void> saveCategory(CategoryEntity category) async {}
+
+  @override
+  Future<CategoryEntity> updateCategory(CategoryEntity category) async {
+    return category;
+  }
+}
+
+class _FakeTransactionRepository implements TransactionRepository {
+  final List<TransactionEntity> transactions;
+
+  _FakeTransactionRepository(this.transactions);
+
+  @override
+  Future<void> delete(String transactionId) async {}
+
+  @override
+  Future<List<TransactionEntity>> getAll() async => List.of(transactions);
+
+  @override
+  Future<TransactionEntity> getById(String transactionId) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> save(TransactionEntity transaction) async {}
+
+  @override
+  Future<void> update(TransactionEntity transaction) async {}
+}

@@ -42,6 +42,7 @@ void main() {
         .into(database.accounts)
         .insert(
           AccountsCompanion.insert(
+            remoteId: const Value('account-1'),
             name: 'Cuenta principal',
             iconCodePoint: 0xe000,
             colorValue: 0xFF000000,
@@ -55,6 +56,7 @@ void main() {
         .into(database.accounts)
         .insert(
           AccountsCompanion.insert(
+            remoteId: const Value('account-2'),
             name: 'Ahorros',
             iconCodePoint: 0xe000,
             colorValue: 0xFF000000,
@@ -67,6 +69,7 @@ void main() {
         .into(database.categories)
         .insert(
           CategoriesCompanion.insert(
+            remoteId: const Value('category-1'),
             name: 'Salario',
             iconCodePoint: 0xe000,
             colorValue: 0xFF000000,
@@ -79,6 +82,7 @@ void main() {
         .into(database.categories)
         .insert(
           CategoriesCompanion.insert(
+            remoteId: const Value('category-2'),
             name: 'Comida',
             iconCodePoint: 0xe000,
             colorValue: 0xFF000000,

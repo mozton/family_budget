@@ -287,7 +287,7 @@ class _NewCategoryScreenState extends State<NewCategoryScreen> {
                         type: typeSelected,
                         currentAmount: 0,
                         remoteId: uuid,
-                        vaultId: 'vault_12345',
+                        vaultId: '',
                         targetAmount: parseAmount(limitController.text),
                       );
                       context.read<CategoryBloc>().add(newCategory);

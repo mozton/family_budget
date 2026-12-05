@@ -1,6 +1,5 @@
 import 'package:family_budget/core/widgets/account_selector.dart';
 import 'package:family_budget/core/widgets/selection_title.dart';
-import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:family_budget/features/finance/accounts/presentation/utils/account_dialogs.dart'; // 💡 Tu helper
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';

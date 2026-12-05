@@ -289,10 +289,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         AccountSelector(
           selectedAccountId: _fromAccountId,
           onAccountSelected: (account) {
-            setState(() => _fromAccountId = account.id);
+            setState(() => _fromAccountId = account.remoteId);
           },
           onLongPress: (account) {
-            setState(() => _fromAccountId = account.id);
+            setState(() => _fromAccountId = account.remoteId);
             showAccountOptionsDialog(context, account);
           },
         ),
@@ -302,10 +302,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         AccountSelector(
           selectedAccountId: _toAccountId,
           onAccountSelected: (account) {
-            setState(() => _toAccountId = account.id);
+            setState(() => _toAccountId = account.remoteId);
           },
           onLongPress: (account) {
-            setState(() => _toAccountId = account.id);
+            setState(() => _toAccountId = account.remoteId);
             showAccountOptionsDialog(context, account);
           },
         ),
@@ -320,10 +320,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         AccountSelector(
           selectedAccountId: _accountId,
           onAccountSelected: (account) {
-            setState(() => _accountId = account.id);
+            setState(() => _accountId = account.remoteId);
           },
           onLongPress: (account) {
-            setState(() => _accountId = account.id);
+            setState(() => _accountId = account.remoteId);
             showAccountOptionsDialog(context, account);
           },
         ),
@@ -334,10 +334,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           type: CategoryType.expense,
           selectedCategoryId: _categoryId,
           onCategorySelected: (category) {
-            setState(() => _categoryId = category.id);
+            setState(() => _categoryId = category.remoteId);
           },
           onLongPress: (category) {
-            setState(() => _categoryId = category.id);
+            setState(() => _categoryId = category.remoteId);
             showCategoryOptionsDialog(context, category);
           },
         ),
@@ -352,10 +352,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         type: CategoryType.income,
         selectedCategoryId: _categoryId,
         onCategorySelected: (category) {
-          setState(() => _categoryId = category.id);
+          setState(() => _categoryId = category.remoteId);
         },
         onLongPress: (category) {
-          setState(() => _categoryId = category.id);
+          setState(() => _categoryId = category.remoteId);
           showCategoryOptionsDialog(context, category);
         },
       ),
@@ -365,10 +365,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       AccountSelector(
         selectedAccountId: _accountId,
         onAccountSelected: (account) {
-          setState(() => _accountId = account.id);
+          setState(() => _accountId = account.remoteId);
         },
         onLongPress: (account) {
-          setState(() => _accountId = account.id);
+          setState(() => _accountId = account.remoteId);
           showAccountOptionsDialog(context, account);
         },
       ),

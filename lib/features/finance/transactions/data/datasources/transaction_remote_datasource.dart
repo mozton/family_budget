@@ -1,8 +1,10 @@
+import 'package:family_budget/features/finance/sync/data/models/remote_snapshot.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
 
 abstract class TransactionRemoteDataSource {
-  Future<void> saveTransaction(TransactionEntity transaction);
-  Future<List<TransactionEntity>> getTransactionsByOwner(String ownerId);
-  Future<void> updateTransaction(TransactionEntity transaction);
-  Future<void> deleteTransaction(String transactionId);
+  /// Publica el estado actual del movimiento (o su tombstone).
+  Future<void> upsertTransaction(TransactionEntity transaction);
+
+  /// Descarga los movimientos visibles para el usuario actual.
+  Future<RemoteSnapshot<TransactionEntity>> fetchTransactions();
 }

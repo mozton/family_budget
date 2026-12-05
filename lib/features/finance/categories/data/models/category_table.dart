@@ -1,7 +1,8 @@
 import 'package:drift/drift.dart';
+import 'package:family_budget/core/database/sync_columns.dart';
 
 @DataClassName('CategoryData')
-class Categories extends Table {
+class Categories extends Table with SyncMetadataColumns {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get remoteId => text().nullable().unique()();
   TextColumn get name => text()();

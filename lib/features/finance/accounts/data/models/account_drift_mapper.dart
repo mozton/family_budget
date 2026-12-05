@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'package:family_budget/core/database/app_database.dart';
+import 'package:family_budget/core/database/sync_columns.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 
 extension AccountDataMapper on AccountData {
@@ -21,25 +22,40 @@ extension AccountDataMapper on AccountData {
       isPrivate: isPrivate,
       ownerId: ownerId,
       vaultId: vaultId,
+      updatedAt: fromEpochMillis(updatedAt),
+      deletedAt: deletedAt == null ? null : fromEpochMillis(deletedAt!),
     );
   }
 }
 
 extension AccountEntityMapper on AccountEntity {
-  AccountsCompanion toCompanion() {
+  /// Construye el companion de la fila.
+  ///
+  /// [syncStatus] y [updatedAtMillis] los decide el datasource: un cambio del
+  /// usuario se marca como pendiente con un sello nuevo, mientras que una fila
+  /// que llega del remoto se guarda como sincronizada con el sello remoto.
+  AccountsCompanion toCompanion({
+    required SyncStatus syncStatus,
+    required int updatedAtMillis,
+  }) {
     final parsedId = int.tryParse(id);
     return AccountsCompanion.insert(
       id: parsedId != null ? drift.Value(parsedId) : const drift.Value.absent(),
       remoteId: drift.Value(remoteId),
       name: name,
       iconCodePoint: icon.codePoint,
-      colorValue: color.value,
+      colorValue: color.toARGB32(),
       type: type.index,
       balance: drift.Value(balance),
       isPrivate: drift.Value(isPrivate),
       date: DateTime.now(),
       ownerId: ownerId,
       vaultId: drift.Value(vaultId ?? ''),
+      updatedAt: drift.Value(updatedAtMillis),
+      deletedAt: drift.Value(
+        deletedAt == null ? null : epochMillis(deletedAt!),
+      ),
+      syncStatus: drift.Value(syncStatus),
     );
   }
 }

@@ -14,6 +14,13 @@ class AccountEntity {
   final String ownerId;
   final String? vaultId;
 
+  /// Última modificación conocida (UTC). `null` en entidades nuevas: la capa
+  /// de datos la sella al persistir.
+  final DateTime? updatedAt;
+
+  /// Fecha del borrado lógico, `null` si la cuenta está viva.
+  final DateTime? deletedAt;
+
   const AccountEntity({
     required this.id,
     required this.remoteId,
@@ -25,5 +32,9 @@ class AccountEntity {
     required this.isPrivate,
     required this.ownerId,
     this.vaultId,
+    this.updatedAt,
+    this.deletedAt,
   });
+
+  bool get isDeleted => deletedAt != null;
 }

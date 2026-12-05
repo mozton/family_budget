@@ -24,7 +24,6 @@ class CustomLabeledTextField extends StatefulWidget {
 }
 
 class _CustomLabeledTextFieldState extends State<CustomLabeledTextField> {
-  final TextEditingController _controller = TextEditingController(text: '-');
   @override
   Widget build(BuildContext context) {
     return Container(

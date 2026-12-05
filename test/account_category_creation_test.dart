@@ -28,8 +28,14 @@ void main() {
 
     setUp(() {
       database = AppDatabase.forTesting(NativeDatabase.memory());
-      accountDataSource = AccountLocalDataSourceImpl(database: database);
-      categoryDataSource = CategoryLocalDataSourceImpl(database: database);
+      accountDataSource = AccountLocalDataSourceImpl(
+        database: database,
+        vaultId: 'vault_12345',
+      );
+      categoryDataSource = CategoryLocalDataSourceImpl(
+        database: database,
+        vaultId: 'vault_12345',
+      );
     });
 
     tearDown(() async {

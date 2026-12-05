@@ -13,13 +13,18 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
   final GetCategories usecaseGet;
   final DeleteCategory usecaseDelete;
   final UpdateCategory usecaseUpdate;
+  final String vaultId;
+  final String ownerId;
+
   CategoryBloc(
     super.categoryState,
     this.usecaseSave,
     this.usecaseGet,
     this.usecaseDelete,
-    this.usecaseUpdate,
-  ) {
+    this.usecaseUpdate, {
+    this.vaultId = '',
+    this.ownerId = 'zamir_uid',
+  }) {
     on<CreateCategory>((event, emit) async {
       final newName = event.name;
       final newIcon = event.icon;
@@ -42,7 +47,8 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
         targetAmount: newEstimate,
         id: '', // Drift asigna el id local autoincremental.
         remoteId: newRemoteId.isNotEmpty ? newRemoteId : const Uuid().v4(),
-        vaultId: newVault,
+        vaultId: newVault.isNotEmpty ? newVault : vaultId,
+        ownerId: ownerId,
       );
       await usecaseSave.saveCategory(newCategory);
       add(LoadCategoriesEvent());

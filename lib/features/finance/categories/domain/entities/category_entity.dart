@@ -15,6 +15,12 @@ class CategoryEntity {
   final String ownerId;
   final String? vaultId;
 
+  /// Última modificación conocida (UTC).
+  final DateTime? updatedAt;
+
+  /// Fecha del borrado lógico, `null` si la categoría está viva.
+  final DateTime? deletedAt;
+
   const CategoryEntity({
     required this.id,
     required this.name,
@@ -27,7 +33,11 @@ class CategoryEntity {
     this.ownerId = '',
     required this.remoteId,
     this.vaultId,
+    this.updatedAt,
+    this.deletedAt,
   });
+
+  bool get isDeleted => deletedAt != null;
 
   double budgetPercent() {
     if (targetAmount == null || currentAmount == 0) {

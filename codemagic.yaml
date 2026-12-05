@@ -1,0 +1,185 @@
+# Configuración de Codemagic para family_budget.
+#
+# Workflows:
+#   - ios-testflight : compila el IPA firmado y lo sube a TestFlight (tags v*)
+#   - validate       : analyze + tests en cada push/PR (sin firma ni secretos)
+#
+# Antes de usar `ios-testflight` hay que configurar en Codemagic:
+#   1. Integración de App Store Connect (App Store Connect API key) llamada
+#      `app_store_connect` (Settings → Integrations → Developer Portal).
+#   2. Grupo de variables `firebase_env` con las claves FIREBASE_* del archivo
+#      .env local (el .env NO se versiona: lo genera este workflow).
+#   3. Grupo de variables `apple_signing` con APPLE_TEAM_ID.
+#   4. En App Store Connect: app creada con el bundle id de `BUNDLE_ID`
+#      y un grupo de TestFlight interno (por defecto `Family`) con los dos
+#      Apple ID que van a probar.
+#
+# Detalle importante: `pubspec.yaml` declara `.env` como asset, así que el
+# archivo tiene que existir en CI o `flutter build` falla. Por eso el workflow
+# lo genera antes de cualquier build.
+
+workflows:
+  validate:
+    name: Flutter · analyze + tests
+    instance_type: linux_x2
+    max_build_duration: 45
+    environment:
+      flutter: stable
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: "*"
+          include: true
+    scripts:
+      - name: Crear .env de relleno
+        script: |
+          # Las pruebas usan bases en memoria y no leen estas claves, pero el
+          # asset declarado en pubspec.yaml debe existir.
+          : > .env
+          for key in FIREBASE_IOS_API_KEY FIREBASE_IOS_APP_ID \
+                     FIREBASE_IOS_BUNDLE_ID FIREBASE_MESSAGING_SENDER_ID \
+                     FIREBASE_PROJECT_ID FIREBASE_AUTH_DOMAIN \
+                     FIREBASE_STORAGE_BUCKET FIREBASE_MEASUREMENT_ID; do
+            echo "${key}=" >> .env
+          done
+      - name: Dependencias
+        script: flutter pub get
+      - name: Analisis estatico
+        script: flutter analyze --no-pub
+      - name: Pruebas
+        script: |
+          flutter test --no-pub --reporter compact \
+            | tee /tmp/test-output.txt
+    artifacts:
+      - /tmp/test-output.txt
+      - flutter_*.png
+
+  ios-testflight:
+    name: iOS · TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    integrations:
+      app_store_connect: app_store_connect
+    environment:
+      # La firma la resuelve Codemagic con la API key de App Store Connect.
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: familyBudget.com
+      groups:
+        - firebase_env
+        - apple_signing
+      vars:
+        BUNDLE_ID: familyBudget.com
+        XCODE_WORKSPACE: Runner.xcworkspace
+        XCODE_SCHEME: Runner
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "v*"
+          include: true
+    scripts:
+      - name: Comprobar variables de entorno
+        script: |
+          set -euo pipefail
+          required=(FIREBASE_IOS_API_KEY FIREBASE_IOS_APP_ID \
+                    FIREBASE_IOS_BUNDLE_ID FIREBASE_MESSAGING_SENDER_ID \
+                    FIREBASE_PROJECT_ID FIREBASE_AUTH_DOMAIN \
+                    FIREBASE_STORAGE_BUCKET APPLE_TEAM_ID)
+          missing=()
+          for key in "${required[@]}"; do
+            if [ -z "${!key:-}" ]; then missing+=("$key"); fi
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "Faltan variables de Codemagic: ${missing[*]}"
+            echo "Revisa los grupos firebase_env y apple_signing."
+            exit 1
+          fi
+          # Un bundle id distinto al de Firebase rompe el login en TestFlight.
+          if [ "${FIREBASE_IOS_BUNDLE_ID}" != "${BUNDLE_ID}" ]; then
+            echo "FIREBASE_IOS_BUNDLE_ID (${FIREBASE_IOS_BUNDLE_ID}) no coincide con BUNDLE_ID (${BUNDLE_ID})."
+            echo "Registra la app iOS en Firebase con ese bundle id o corrige la variable."
+            exit 1
+          fi
+          echo "Variables verificadas. Bundle id: ${BUNDLE_ID}"
+
+      - name: Generar .env para flutter_dotenv
+        script: |
+          set -euo pipefail
+          umask 077
+          cat > "$CM_BUILD_DIR/.env" <<EOF
+          FIREBASE_IOS_API_KEY=${FIREBASE_IOS_API_KEY}
+          FIREBASE_IOS_APP_ID=${FIREBASE_IOS_APP_ID}
+          FIREBASE_IOS_BUNDLE_ID=${FIREBASE_IOS_BUNDLE_ID}
+          FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID}
+          FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}
+          FIREBASE_AUTH_DOMAIN=${FIREBASE_AUTH_DOMAIN}
+          FIREBASE_STORAGE_BUCKET=${FIREBASE_STORAGE_BUCKET}
+          FIREBASE_MEASUREMENT_ID=${FIREBASE_MEASUREMENT_ID:-}
+          EOF
+
+      - name: Dependencias
+        script: flutter pub get
+
+      - name: Analisis estatico y pruebas (bloqueante)
+        script: |
+          set -euo pipefail
+          flutter analyze --no-pub
+          flutter test --no-pub --reporter compact
+
+      - name: CocoaPods
+        script: |
+          set -euo pipefail
+          cd ios
+          # Sin --repo-update: el runner arranca con la caché CDN vacía y
+          # resuelve siempre contra los specs actuales.
+          pod install
+
+      - name: Activar perfiles de firma
+        script: xcode-project use-profiles
+
+      - name: Generar ExportOptions
+        script: |
+          set -euo pipefail
+          cat > "$CM_BUILD_DIR/ios/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${APPLE_TEAM_ID}</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>destination</key>
+            <string>export</string>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Compilar IPA
+        script: |
+          set -euo pipefail
+          flutter build ipa --release --no-pub \
+            --build-number="$BUILD_NUMBER" \
+            --export-options-plist="$CM_BUILD_DIR/ios/ExportOptions.plist"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/ipa/*.dSYM.zip
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Espera a que el build aparezca en App Store Connect antes de
+        # distribuirlo a los probadores.
+        # El nombre debe existir en App Store Connect → TestFlight.
+        submit_to_testflight: true
+        beta_groups:
+          - Family

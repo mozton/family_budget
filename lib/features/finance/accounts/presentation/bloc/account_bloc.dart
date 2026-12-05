@@ -13,12 +13,16 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
   final SaveAccountUseCase saveAccountUseCase;
   final UpdateAccountUseCase updateAccountUseCase;
   final DeleteAccountUseCase deleteAccountUseCase;
+  final String vaultId;
+  final String ownerId;
 
   AccountBloc({
     required this.getAccountsUseCase,
     required this.saveAccountUseCase,
     required this.updateAccountUseCase,
     required this.deleteAccountUseCase,
+    this.vaultId = '',
+    this.ownerId = 'zamir_uid',
   }) : super(const AccountState()) {
     on<LoadAccountsEvent>(_onGetAccounts);
     on<CreateAccountEvent>(_onCreateAccount);
@@ -63,10 +67,14 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
         type: event.account.type,
         balance: event.account.balance,
         isPrivate: event.account.isPrivate,
-        ownerId: event.account.ownerId,
+        ownerId: event.account.ownerId.isNotEmpty
+            ? event.account.ownerId
+            : ownerId,
         icon: event.account.icon,
         color: event.account.color,
-        vaultId: event.account.vaultId,
+        vaultId: event.account.vaultId?.isNotEmpty == true
+            ? event.account.vaultId
+            : (vaultId.isNotEmpty ? vaultId : null),
       );
 
       await saveAccountUseCase.call(accountToSave);

@@ -20,6 +20,8 @@ class ExpenseEntity extends TransactionEntity {
     required super.isPrivate,
     required super.ownerId,
     super.vaultId,
+    super.updatedAt,
+    super.deletedAt,
     required this.accountId,
     required this.categoryId,
   });
@@ -37,6 +39,8 @@ class ExpenseEntity extends TransactionEntity {
     bool? isPrivate,
     String? ownerId,
     String? vaultId,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
     String? accountId,
     String? categoryId,
   }) {
@@ -49,6 +53,8 @@ class ExpenseEntity extends TransactionEntity {
       isPrivate: isPrivate ?? this.isPrivate,
       ownerId: ownerId ?? this.ownerId,
       vaultId: vaultId ?? this.vaultId,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       accountId: accountId ?? this.accountId,
       categoryId: categoryId ?? this.categoryId,
     );

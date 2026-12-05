@@ -1,6 +1,15 @@
 import 'package:drift/drift.dart';
 import 'package:family_budget/core/database/app_database.dart';
+import 'package:family_budget/core/database/sync_columns.dart';
+import 'package:family_budget/core/database/sync_metadata.dart';
 import 'package:family_budget/core/utils/amount_parser.dart';
+import 'package:family_budget/features/finance/sync/data/datasources/outbox_local_datasource.dart';
+import 'package:family_budget/features/finance/sync/data/datasources/outbox_local_datasource_impl.dart';
+import 'package:family_budget/features/finance/sync/data/models/outbox_table.dart';
+import 'package:family_budget/features/finance/sync/data/models/reconciliation_result.dart';
+import 'package:family_budget/features/finance/sync/data/models/remote_snapshot.dart';
+import 'package:family_budget/features/finance/sync/data/models/sync_payload.dart';
+import 'package:family_budget/features/finance/sync/data/sync_conflict_resolver.dart';
 import 'package:family_budget/features/finance/transactions/data/datasources/transaction_local_datasource.dart';
 import 'package:family_budget/features/finance/transactions/data/models/transaction_drift_mapper.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
@@ -11,26 +20,165 @@ import 'package:uuid/uuid.dart';
 
 class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
   final AppDatabase database;
+  final String vaultId;
+  final String userId;
+  final Clock clock;
+  final OutboxLocalDataSource outbox;
 
-  TransactionLocalDataSourceImpl({required this.database});
+  TransactionLocalDataSourceImpl({
+    required this.database,
+    this.vaultId = '',
+    this.userId = '',
+    this.clock = systemClock,
+    OutboxLocalDataSource? outbox,
+  }) : outbox =
+           outbox ??
+           OutboxLocalDataSourceImpl(
+             database: database,
+             vaultId: vaultId,
+             clock: clock,
+           );
+
+  static const _legacyVaultIds = ['', 'vault_12345', 'vault1234'];
 
   @override
   Future<void> saveTransaction(TransactionEntity transaction) async {
     // Todo ocurre dentro de una transacción de base de datos: si la validación
     // o la actualización de saldos falla, no se guarda nada a medias.
     await database.transaction(() async {
-      final normalized = _withRemoteId(transaction);
+      final normalized = _normalize(transaction);
       await _validateTransaction(normalized);
+
+      final existing = await _findByRemoteId(normalized.remoteId);
+      final stamp = nextSyncStamp(existing?.syncMeta.updatedAt, clock());
+
       await database
           .into(database.transactions)
-          .insert(normalized.toCompanion(), mode: InsertMode.insertOrReplace);
+          .insert(
+            normalized.toCompanion(
+              syncStatus: SyncStatus.pendingCreate,
+              updatedAtMillis: epochMillis(stamp),
+            ),
+            mode: InsertMode.insertOrReplace,
+          );
       await _applyTransactionEffects(normalized, isReverting: false);
+      await _enqueueTransaction(normalized.remoteId, OutboxOperation.upsert);
+    });
+  }
+
+  @override
+  Future<ReconciliationResult> applyRemoteTransactions(
+    RemoteSnapshot<TransactionEntity> snapshot,
+  ) async {
+    return database.transaction<ReconciliationResult>(() async {
+      var applied = 0;
+      var keptLocal = 0;
+      var removed = 0;
+      final seen = <String>{};
+
+      for (final remote in snapshot.items) {
+        if (remote.remoteId.isEmpty) {
+          continue;
+        }
+        seen.add(remote.remoteId);
+
+        final existing = await _findByRemoteId(remote.remoteId);
+        final remoteUpdatedAt =
+            remote.updatedAt ??
+            (existing == null ? clock() : existing.syncMeta.updatedAt);
+
+        final decision = decideRemoteApply(
+          local: existing?.syncMeta,
+          remoteUpdatedAt: remoteUpdatedAt,
+        );
+        if (decision == RemoteApplyDecision.keepLocal) {
+          keptLocal++;
+          continue;
+        }
+
+        if (remote.deletedAt != null && existing == null) {
+          continue;
+        }
+
+        // Ya está aplicado tal cual: no se reescribe la fila (evita avisar a
+        // los watchers de Drift en cada snapshot que repite el mismo estado).
+        if (existing != null &&
+            !existing.syncMeta.hasPendingChanges &&
+            existing.deletedAt == null &&
+            remote.deletedAt == null &&
+            existing.updatedAt == epochMillis(remoteUpdatedAt)) {
+          continue;
+        }
+
+        final normalized = vaultId.isNotEmpty
+            ? remote.copyWith(vaultId: vaultId)
+            : remote;
+        final companion = normalized.toCompanion(
+          syncStatus: SyncStatus.synced,
+          updatedAtMillis: epochMillis(remoteUpdatedAt),
+        );
+
+        if (existing != null) {
+          await (database.update(
+            database.transactions,
+          )..where((t) => t.id.equals(existing.id))).write(companion);
+        } else {
+          await database.into(database.transactions).insert(companion);
+        }
+        applied++;
+      }
+
+      if (!snapshot.allowsDeletionReconciliation) {
+        return ReconciliationResult(applied: applied, keptLocal: keptLocal);
+      }
+
+      final localRows = await (database.select(
+        database.transactions,
+      )..where((t) => t.vaultId.equals(vaultId) & t.deletedAt.isNull())).get();
+
+      for (final row in localRows) {
+        final remoteId = row.remoteId;
+        if (remoteId == null || seen.contains(remoteId)) {
+          continue;
+        }
+        // Un cambio local pendiente manda: se publicará y el remoto lo verá.
+        if (row.syncMeta.hasPendingChanges) {
+          continue;
+        }
+        // El saldo ya viene ajustado en el snapshot de cuentas del dispositivo
+        // que originó el movimiento, así que aquí no se revierten efectos.
+        final stamp = nextSyncStamp(row.syncMeta.updatedAt, clock());
+        await (database.update(
+          database.transactions,
+        )..where((t) => t.id.equals(row.id))).write(
+          TransactionsCompanion(
+            deletedAt: Value(epochMillis(stamp)),
+            updatedAt: Value(epochMillis(stamp)),
+            syncStatus: const Value(SyncStatus.synced),
+          ),
+        );
+        removed++;
+      }
+
+      return ReconciliationResult(
+        applied: applied,
+        keptLocal: keptLocal,
+        removed: removed,
+      );
     });
   }
 
   @override
   Future<List<TransactionEntity>> getTransactions() async {
+    await _claimLegacyTransactions();
     final query = database.select(database.transactions)
+      ..where(
+        (t) => userId.isEmpty
+            ? t.vaultId.equals(vaultId) & t.deletedAt.isNull()
+            : t.vaultId.equals(vaultId) &
+                  t.deletedAt.isNull() &
+                  (t.isPrivate.equals(false) | t.ownerId.equals(userId)),
+      )
       ..orderBy([
         (t) => OrderingTerm.desc(t.date),
         (t) => OrderingTerm.desc(t.id),
@@ -42,6 +190,13 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
   @override
   Stream<List<TransactionEntity>> watchTransactions() {
     final query = database.select(database.transactions)
+      ..where(
+        (t) => userId.isEmpty
+            ? t.vaultId.equals(vaultId) & t.deletedAt.isNull()
+            : t.vaultId.equals(vaultId) &
+                  t.deletedAt.isNull() &
+                  (t.isPrivate.equals(false) | t.ownerId.equals(userId)),
+      )
       ..orderBy([
         (t) => OrderingTerm.desc(t.date),
         (t) => OrderingTerm.desc(t.id),
@@ -64,14 +219,26 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       await _applyTransactionEffects(oldData.toEntity(), isReverting: true);
 
       // 2. Validar la nueva versión usando los saldos ya revertidos.
-      final normalized = _withRemoteId(transaction);
+      final normalized = _normalize(transaction);
       await _validateTransaction(normalized);
 
       // 3. Guardar los nuevos datos y aplicar sus efectos.
+      final stamp = nextSyncStamp(oldData.syncMeta.updatedAt, clock());
       await (database.update(
         database.transactions,
-      )..where((t) => t.id.equals(oldData.id))).write(normalized.toCompanion());
+      )..where((t) => t.id.equals(oldData.id))).write(
+        normalized
+            .copyWith(remoteId: oldData.remoteId ?? normalized.remoteId)
+            .toCompanion(
+              syncStatus: SyncStatus.pendingUpdate,
+              updatedAtMillis: epochMillis(stamp),
+            ),
+      );
       await _applyTransactionEffects(normalized, isReverting: false);
+      await _enqueueTransaction(
+        oldData.remoteId ?? normalized.remoteId,
+        OutboxOperation.upsert,
+      );
     });
   }
 
@@ -84,20 +251,87 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
         return;
       }
 
-      // Revertir primero y luego borrar: si algo falla, Drift hace rollback
-      // y la transacción sigue existiendo tal como estaba.
+      // Revertir primero y luego marcar el tombstone: si algo falla, Drift
+      // hace rollback y la transacción sigue existiendo tal como estaba.
       await _applyTransactionEffects(oldData.toEntity(), isReverting: true);
-      await (database.delete(
+
+      final stamp = nextSyncStamp(oldData.syncMeta.updatedAt, clock());
+      await (database.update(
         database.transactions,
-      )..where((t) => t.id.equals(oldData.id))).go();
+      )..where((t) => t.id.equals(oldData.id))).write(
+        TransactionsCompanion(
+          deletedAt: Value(epochMillis(stamp)),
+          updatedAt: Value(epochMillis(stamp)),
+          syncStatus: const Value(SyncStatus.pendingDelete),
+        ),
+      );
+
+      await _enqueueTransaction(oldData.remoteId ?? '', OutboxOperation.delete);
     });
   }
 
-  TransactionEntity _withRemoteId(TransactionEntity transaction) {
-    if (transaction.remoteId.trim().isNotEmpty) {
-      return transaction;
+  @override
+  Future<SyncPayload?> readForSync(String remoteId) async {
+    final row = await _findByRemoteId(remoteId);
+    if (row == null) {
+      return null;
     }
-    return transaction.copyWith(remoteId: const Uuid().v4());
+    return SyncPayload(
+      entityType: OutboxEntityType.transaction,
+      remoteId: remoteId,
+      stampMillis: row.updatedAt,
+      isDeleted: row.deletedAt != null,
+      entity: row.toEntity(),
+    );
+  }
+
+  @override
+  Future<bool> markSynced(String remoteId, int stampMillis) async {
+    final updated =
+        await (database.update(database.transactions)..where(
+              (t) =>
+                  t.remoteId.equals(remoteId) & t.updatedAt.equals(stampMillis),
+            ))
+            .write(
+              const TransactionsCompanion(syncStatus: Value(SyncStatus.synced)),
+            );
+    return updated > 0;
+  }
+
+  Future<void> _enqueueTransaction(String remoteId, OutboxOperation operation) {
+    return outbox.enqueue(
+      entityType: OutboxEntityType.transaction,
+      entityRemoteId: remoteId,
+      operation: operation,
+    );
+  }
+
+  TransactionEntity _normalize(TransactionEntity transaction) {
+    var normalized = transaction;
+    if (normalized.remoteId.trim().isEmpty) {
+      normalized = normalized.copyWith(remoteId: const Uuid().v4());
+    }
+    if (vaultId.isNotEmpty && normalized.vaultId != vaultId) {
+      normalized = normalized.copyWith(vaultId: vaultId);
+    }
+    return normalized;
+  }
+
+  Future<void> _claimLegacyTransactions() async {
+    if (vaultId.isEmpty) {
+      return;
+    }
+    final existing =
+        await (database.select(database.transactions)
+              ..where((t) => t.vaultId.equals(vaultId))
+              ..limit(1))
+            .getSingleOrNull();
+    if (existing != null) {
+      return;
+    }
+    await (database.update(database.transactions)
+          ..where((t) => t.vaultId.isIn(_legacyVaultIds)))
+        .write(TransactionsCompanion(vaultId: Value(vaultId)));
   }
 
   Future<void> _validateTransaction(TransactionEntity transaction) async {
@@ -185,6 +419,7 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
     }
   }
 
+  /// Aplica el cambio de saldo y deja la cuenta marcada para publicarse.
   Future<void> _updateAccountBalance(
     String accountId,
     double amountChange, {
@@ -199,13 +434,24 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       return;
     }
 
+    final stamp = nextSyncStamp(account.syncMeta.updatedAt, clock());
     await (database.update(
       database.accounts,
     )..where((a) => a.id.equals(account.id))).write(
-      account.copyWith(balance: roundMoney(account.balance + amountChange)),
+      AccountsCompanion(
+        balance: Value(roundMoney(account.balance + amountChange)),
+        updatedAt: Value(epochMillis(stamp)),
+        syncStatus: const Value(SyncStatus.pendingUpdate),
+      ),
+    );
+    await outbox.enqueue(
+      entityType: OutboxEntityType.account,
+      entityRemoteId: account.remoteId ?? '',
+      operation: OutboxOperation.upsert,
     );
   }
 
+  /// Aplica el cambio de acumulado y deja la categoría marcada para publicarse.
   Future<void> _updateCategoryAmount(
     String categoryId,
     double amountChange,
@@ -220,57 +466,98 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       return;
     }
 
+    final stamp = nextSyncStamp(category.syncMeta.updatedAt, clock());
     await (database.update(
       database.categories,
     )..where((c) => c.id.equals(category.id))).write(
-      category.copyWith(
-        currentAmount: roundMoney(category.currentAmount + amountChange),
+      CategoriesCompanion(
+        currentAmount: Value(roundMoney(category.currentAmount + amountChange)),
+        updatedAt: Value(epochMillis(stamp)),
+        syncStatus: const Value(SyncStatus.pendingUpdate),
       ),
+    );
+    await outbox.enqueue(
+      entityType: OutboxEntityType.category,
+      entityRemoteId: category.remoteId ?? '',
+      operation: OutboxOperation.upsert,
     );
   }
 
+  Future<TransactionData?> _findByRemoteId(String remoteId) {
+    return (database.select(database.transactions)..where(
+          (t) => t.remoteId.equals(remoteId) & t.vaultId.equals(vaultId),
+        ))
+        .getSingleOrNull();
+  }
+
+  /// Busca un movimiento vivo por id local o remoto.
   Future<TransactionData?> _findTransaction(String id) async {
     final parsedId = int.tryParse(id);
     if (parsedId != null) {
-      final byId = await (database.select(
-        database.transactions,
-      )..where((t) => t.id.equals(parsedId))).getSingleOrNull();
+      final byId =
+          await (database.select(database.transactions)..where(
+                (t) =>
+                    t.id.equals(parsedId) &
+                    t.vaultId.equals(vaultId) &
+                    t.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
       if (byId != null) {
         return byId;
       }
     }
-    return (database.select(
-      database.transactions,
-    )..where((t) => t.remoteId.equals(id))).getSingleOrNull();
+    final byRemote = await _findByRemoteId(id);
+    if (byRemote == null || byRemote.deletedAt != null) {
+      return null;
+    }
+    return byRemote;
   }
 
   Future<AccountData?> _findAccount(String id) async {
     final parsedId = int.tryParse(id);
     if (parsedId != null) {
-      final byId = await (database.select(
-        database.accounts,
-      )..where((a) => a.id.equals(parsedId))).getSingleOrNull();
+      final byId =
+          await (database.select(database.accounts)..where(
+                (a) =>
+                    a.id.equals(parsedId) &
+                    a.vaultId.equals(vaultId) &
+                    a.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
       if (byId != null) {
         return byId;
       }
     }
-    return (database.select(
-      database.accounts,
-    )..where((a) => a.remoteId.equals(id))).getSingleOrNull();
+    return (database.select(database.accounts)..where(
+          (a) =>
+              a.remoteId.equals(id) &
+              a.vaultId.equals(vaultId) &
+              a.deletedAt.isNull(),
+        ))
+        .getSingleOrNull();
   }
 
   Future<CategoryData?> _findCategory(String id) async {
     final parsedId = int.tryParse(id);
     if (parsedId != null) {
-      final byId = await (database.select(
-        database.categories,
-      )..where((c) => c.id.equals(parsedId))).getSingleOrNull();
+      final byId =
+          await (database.select(database.categories)..where(
+                (c) =>
+                    c.id.equals(parsedId) &
+                    c.vaultId.equals(vaultId) &
+                    c.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
       if (byId != null) {
         return byId;
       }
     }
-    return (database.select(
-      database.categories,
-    )..where((c) => c.remoteId.equals(id))).getSingleOrNull();
+    return (database.select(database.categories)..where(
+          (c) =>
+              c.remoteId.equals(id) &
+              c.vaultId.equals(vaultId) &
+              c.deletedAt.isNull(),
+        ))
+        .getSingleOrNull();
   }
 }

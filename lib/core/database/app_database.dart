@@ -4,13 +4,15 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:family_budget/core/database/sync_columns.dart';
 import 'package:family_budget/features/finance/accounts/data/models/account_table.dart';
 import 'package:family_budget/features/finance/categories/data/models/category_table.dart';
+import 'package:family_budget/features/finance/sync/data/models/outbox_table.dart';
 import 'package:family_budget/features/finance/transactions/data/models/transaction_table.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [Accounts, Categories, Transactions])
+@DriftDatabase(tables: [Accounts, Categories, Transactions, OutboxEntries])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
@@ -18,7 +20,58 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 4;
+
+  /// Borra la caché financiera local, incluida la cola de salida.
+  ///
+  /// Los datos se vuelven a descargar desde Firestore cuando los BLoC
+  /// recarguen. Si había cambios locales sin publicar se pierden, por eso la
+  /// llamada se hace desde una acción explícita del usuario.
+  Future<void> clearLocalCache() async {
+    await transaction(() async {
+      await delete(outboxEntries).go();
+      await delete(transactions).go();
+      await delete(accounts).go();
+      await delete(categories).go();
+    });
+  }
+
+  /// Borra los tombstones locales ya sincronizados y más viejos que
+  /// [olderThan].
+  ///
+  /// Nunca purga filas con cambios pendientes: sus efectos todavía no llegaron
+  /// al resto de dispositivos.
+  Future<int> purgeSyncTombstones({required DateTime olderThan}) async {
+    final cutoff = epochMillis(olderThan);
+    var purged = 0;
+    await transaction(() async {
+      purged +=
+          await (delete(transactions)..where(
+                (t) =>
+                    t.deletedAt.isNotNull() &
+                    t.deletedAt.isSmallerThanValue(cutoff) &
+                    t.syncStatus.equalsValue(SyncStatus.synced),
+              ))
+              .go();
+      purged +=
+          await (delete(accounts)..where(
+                (a) =>
+                    a.deletedAt.isNotNull() &
+                    a.deletedAt.isSmallerThanValue(cutoff) &
+                    a.syncStatus.equalsValue(SyncStatus.synced),
+              ))
+              .go();
+      purged +=
+          await (delete(categories)..where(
+                (c) =>
+                    c.deletedAt.isNotNull() &
+                    c.deletedAt.isSmallerThanValue(cutoff) &
+                    c.syncStatus.equalsValue(SyncStatus.synced),
+              ))
+              .go();
+    });
+    return purged;
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -29,10 +82,52 @@ class AppDatabase extends _$AppDatabase {
       // v1 solo tenía Accounts y Categories. La tabla Transactions se agregó
       // después, así que en instalaciones existentes hay que crearla aquí.
       if (from < 2) {
+        // Se crea con el esquema actual: ya incluye vaultId y las columnas de
+        // sincronización, por eso no se vuelven a agregar abajo.
         await migrator.createTable(transactions);
+      } else {
+        if (from < 3) {
+          await migrator.addColumn(transactions, transactions.vaultId);
+        }
+        if (from < 4) {
+          await migrator.addColumn(transactions, transactions.updatedAt);
+          await migrator.addColumn(transactions, transactions.deletedAt);
+          await migrator.addColumn(transactions, transactions.syncStatus);
+        }
+      }
+
+      if (from < 4) {
+        await migrator.addColumn(accounts, accounts.updatedAt);
+        await migrator.addColumn(accounts, accounts.deletedAt);
+        await migrator.addColumn(accounts, accounts.syncStatus);
+
+        await migrator.addColumn(categories, categories.updatedAt);
+        await migrator.addColumn(categories, categories.deletedAt);
+        await migrator.addColumn(categories, categories.syncStatus);
+
+        await migrator.createTable(outboxEntries);
+
+        await _backfillSyncMetadata();
       }
     },
   );
+
+  /// Rellena `updatedAt` de las filas que vienen de una versión anterior.
+  ///
+  /// Las filas existentes se marcan como sincronizadas a propósito: el código
+  /// previo ya publicaba cada cambio en Firestore, y marcarlas como pendientes
+  /// haría que la primera sincronización reescribiera el remoto con datos
+  /// potencialmente más viejos.
+  Future<void> _backfillSyncMetadata() async {
+    final fallback = epochMillis(systemClock());
+    for (final table in const ['accounts', 'categories', 'transactions']) {
+      await customStatement(
+        'UPDATE $table '
+        'SET updated_at = CASE WHEN date > 0 THEN date * 1000 ELSE $fallback END '
+        'WHERE updated_at = 0',
+      );
+    }
+  }
 }
 
 LazyDatabase _openConnection() {

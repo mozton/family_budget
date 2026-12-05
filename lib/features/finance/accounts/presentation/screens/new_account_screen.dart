@@ -66,10 +66,10 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
       type: selectedType,
       balance: parseAmount(balanceController.text),
       isPrivate: false,
-      ownerId: 'current_user_id',
+      ownerId: '',
       icon: getBackgroundColor(),
       color: accountColor,
-      vaultId: 'vault_12345',
+      vaultId: '',
     );
 
     context.read<AccountBloc>().add(CreateAccountEvent(newAccount));
