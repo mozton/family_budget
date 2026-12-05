@@ -55,8 +55,24 @@ iPhone reales y el protocolo para probar la sincronización de la Fase 5A.
      Los valores son los mismos del `.env` local (ese archivo **no** se sube).
    - `apple_signing`:
      ```text
-     APPLE_TEAM_ID = XXXXXXXXXX   (Membership details → Team ID)
+     APPLE_TEAM_ID           = XXXXXXXXXX   (Membership details → Team ID)
+     CERTIFICATE_PRIVATE_KEY = <contenido completo de la clave RSA>
      ```
+
+     La clave privada es la que permite a Codemagic **crear** el certificado de
+     distribución y el perfil de App Store (firma automática por CLI); no hay
+     que subir `.p12` ni `.mobileprovision`. Se genera una sola vez:
+
+     ```bash
+     ssh-keygen -t rsa -b 2048 -m PEM -f ~/Desktop/ios_distribution_private_key -q -N ""
+     cat ~/Desktop/ios_distribution_private_key | pbcopy   # pegar en Codemagic
+     ```
+
+     Si en algún momento se prefiere el modo "Code Signing Identities" (subir
+     los archivos a mano), habría que añadir `ios_signing` con
+     `distribution_type: app_store` y `bundle_identifier`, y quitar los cuatro
+     scripts de firma por CLI: mezclar ambos modos produce el error
+     `No matching profiles found for bundle identifier`.
 4. **TestFlight → grupos**: crear el grupo interno `Family` (el YAML lo usa) y
    añadir los dos Apple ID de los probadores.
 5. Lanzar el build:
