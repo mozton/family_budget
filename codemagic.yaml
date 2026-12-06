@@ -250,11 +250,17 @@ workflows:
             echo "Revisa que 'xcode-project use-profiles' haya encontrado el perfil de App Store."
             exit 1
           fi
-          if ! grep -qE "PROVISIONING_PROFILE_SPECIFIER = [^;\"]" "$proyecto"; then
-            echo "ERROR: el proyecto no tiene un perfil asignado (PROVISIONING_PROFILE_SPECIFIER vacío)."
+          # El valor va entre comillas: 'PROVISIONING_PROFILE_SPECIFIER = "Nombre";'
+          perfil=$(grep -oE 'PROVISIONING_PROFILE_SPECIFIER = "?[^";]+' "$proyecto" \
+                     | head -1 | sed 's/.*= *//; s/"//g')
+          echo "--- Perfil asignado ---"
+          echo "${perfil:-<ninguno>}"
+          if [ -z "$perfil" ]; then
+            echo "ERROR: el proyecto no tiene un perfil asignado."
+            echo "Revisa que 'xcode-project use-profiles' haya encontrado el perfil de App Store."
             exit 1
           fi
-          echo "Firma manual con perfil asignado."
+          echo "Firma manual con perfil asignado: $perfil"
 
       - name: Compilar IPA
         script: |
