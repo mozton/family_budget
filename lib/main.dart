@@ -55,7 +55,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Nuestra Bóveda',
+      title: 'nidoa',
       home: const AuthGate(),
     );
   }
