@@ -224,8 +224,13 @@ workflows:
           # use-profiles aplica los perfiles al proyecto y, además, genera el
           # ExportOptions.plist con el método de exportación y el mapeo
           # bundle-id -> perfil. No hace falta APPLE_TEAM_ID.
+          # testFlightInternalTestingOnly: el build va solo a probadores
+          # internos. Sin esta marca (o con submit_to_testflight) Codemagic
+          # intenta enviarlo a Beta App Review, que exige email de feedback y
+          # datos de revisión.
           xcode-project use-profiles \
             --archive-method app-store \
+            --custom-export-options='{"testFlightInternalTestingOnly": true}' \
             --export-options-plist="$CM_BUILD_DIR/ios/ExportOptions.plist"
           echo "--- ExportOptions generado ---"
           cat "$CM_BUILD_DIR/ios/ExportOptions.plist"
@@ -335,7 +340,11 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        # El nombre debe existir en App Store Connect → TestFlight.
-        submit_to_testflight: true
+        # NO se usa submit_to_testflight: eso envía el build a Beta App Review
+        # (pruebas externas) y exige "Beta App Information" y datos de
+        # revisión. Para probadores internos basta con asignar el build a un
+        # grupo, que es lo que hace beta_groups.
+        # El grupo debe existir con este nombre exacto en
+        # App Store Connect → TestFlight → Internal Testing.
         beta_groups:
           - Family
