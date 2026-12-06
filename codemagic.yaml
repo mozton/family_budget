@@ -7,10 +7,10 @@
 # Antes de usar `ios-testflight` hay que configurar en Codemagic:
 #   1. Integración de App Store Connect (App Store Connect API key) llamada
 #      `familyBudget` (Teams → Integrations → Developer Portal).
-#   2. Grupo de variables `firebase_env` con las claves FIREBASE_* del archivo
+#   2. Grupo de variables `firebase` con las claves FIREBASE_* del archivo
 #      .env local (el .env NO se versiona: lo genera este workflow).
-#   3. Grupo de variables `apple_signing` con APPLE_TEAM_ID y
-#      CERTIFICATE_PRIVATE_KEY.
+#   3. Grupo de variables `apple_signing` con CERTIFICATE_PRIVATE_KEY y,
+#      opcionalmente, APPLE_TEAM_ID (si falta, se toma del perfil).
 #
 # Firma: modo AUTOMATICO por CLI (`app-store-connect fetch-signing-files
 # --create`). Codemagic crea el certificado de distribucion y el perfil de
@@ -100,7 +100,8 @@ workflows:
       # (crea certificado + perfil en el portal). Ver cabecera del archivo.
       flutter: 3.38.3
       groups:
-        - firebase_env
+        # Nombres EXACTOS de los grupos creados en Codemagic.
+        - firebase
         - apple_signing
       vars:
         BUNDLE_ID: familyBudget.com
@@ -119,15 +120,14 @@ workflows:
           required=(FIREBASE_IOS_API_KEY FIREBASE_IOS_APP_ID \
                     FIREBASE_IOS_BUNDLE_ID FIREBASE_MESSAGING_SENDER_ID \
                     FIREBASE_PROJECT_ID FIREBASE_AUTH_DOMAIN \
-                    FIREBASE_STORAGE_BUCKET APPLE_TEAM_ID \
-                    CERTIFICATE_PRIVATE_KEY)
+                    FIREBASE_STORAGE_BUCKET CERTIFICATE_PRIVATE_KEY)
           missing=()
           for key in "${required[@]}"; do
             if [ -z "${!key:-}" ]; then missing+=("$key"); fi
           done
           if [ ${#missing[@]} -gt 0 ]; then
             echo "Faltan variables de Codemagic: ${missing[*]}"
-            echo "Revisa los grupos firebase_env y apple_signing."
+            echo "Revisa los grupos firebase y apple_signing."
             exit 1
           fi
           # Un bundle id distinto al de Firebase rompe el login en TestFlight.
@@ -135,6 +135,9 @@ workflows:
             echo "FIREBASE_IOS_BUNDLE_ID (${FIREBASE_IOS_BUNDLE_ID}) no coincide con BUNDLE_ID (${BUNDLE_ID})."
             echo "Registra la app iOS en Firebase con ese bundle id o corrige la variable."
             exit 1
+          fi
+          if [ -z "${APPLE_TEAM_ID:-}" ]; then
+            echo "AVISO: APPLE_TEAM_ID no definido; el equipo se tomará del perfil."
           fi
           echo "Variables verificadas. Bundle id: ${BUNDLE_ID}"
 
@@ -232,7 +235,8 @@ workflows:
       - name: Generar ExportOptions
         script: |
           set -euo pipefail
-          cat > "$CM_BUILD_DIR/ios/ExportOptions.plist" <<EOF
+          if [ -n "${APPLE_TEAM_ID:-}" ]; then
+            cat > "$CM_BUILD_DIR/ios/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -250,13 +254,21 @@ workflows:
           </dict>
           </plist>
           EOF
+            echo "ExportOptions generado con teamID=${APPLE_TEAM_ID}."
+          else
+            echo "Sin APPLE_TEAM_ID: Flutter genera el ExportOptions desde el perfil."
+          fi
 
       - name: Compilar IPA
         script: |
           set -euo pipefail
-          flutter build ipa --release --no-pub \
-            --build-number="$BUILD_NUMBER" \
-            --export-options-plist="$CM_BUILD_DIR/ios/ExportOptions.plist"
+          if [ -n "${APPLE_TEAM_ID:-}" ]; then
+            flutter build ipa --release --no-pub \
+              --build-number="$BUILD_NUMBER" \
+              --export-options-plist="$CM_BUILD_DIR/ios/ExportOptions.plist"
+          else
+            flutter build ipa --release --no-pub --build-number="$BUILD_NUMBER"
+          fi
 
     artifacts:
       - build/ios/ipa/*.ipa

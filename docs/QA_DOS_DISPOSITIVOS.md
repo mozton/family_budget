@@ -67,7 +67,7 @@ iPhone reales y el protocolo para probar la sincronización de la Fase 5A.
 2. **Settings → Integrations → Developer Portal**: añadir la App Store Connect
    API key con el nombre exacto `app_store_connect` (así lo referencia el YAML).
 3. **Environment variables** → crear dos grupos:
-   - `firebase_env` (marcar *secure* cada valor):
+   - `firebase` (marcar *secure* cada valor):
 
      ```text
      FIREBASE_IOS_API_KEY
@@ -83,8 +83,8 @@ iPhone reales y el protocolo para probar la sincronización de la Fase 5A.
      Los valores son los mismos del `.env` local (ese archivo **no** se sube).
    - `apple_signing`:
      ```text
-     APPLE_TEAM_ID           = XXXXXXXXXX   (Membership details → Team ID)
      CERTIFICATE_PRIVATE_KEY = <contenido completo de la clave RSA>
+     APPLE_TEAM_ID           = XXXXXXXXXX   (opcional; si falta se usa el del perfil)
      ```
 
      La clave privada es la que permite a Codemagic **crear** el certificado de
