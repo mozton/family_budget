@@ -2,7 +2,9 @@
 #
 # Workflows:
 #   - validate       : analyze + tests en cada push/PR (sin secretos ni firma)
-#   - ios-testflight : IPA firmado y subida a TestFlight (tags v* o manual)
+#   - ios-testflight : IPA firmado y subida a TestFlight interno (tags v* o manual)
+#   - ios-appstore   : igual pero enviando a revisión de App Store
+#                      (solo manual o tags 'appstore-*')
 #
 # Antes de usar `ios-testflight` debe existir en Codemagic:
 #   1. Integración de App Store Connect llamada `familyBudget`
@@ -348,3 +350,278 @@ workflows:
         # App Store Connect → TestFlight → Internal Testing.
         beta_groups:
           - Family
+
+
+  ios-appstore:
+    name: iOS · App Store
+    max_build_duration: 120
+    integrations:
+      # El valor de la derecha es el nombre EXACTO de la integración en
+      # Codemagic (Teams → Integrations → Developer Portal).
+      app_store_connect: familyBudget
+    environment:
+      # Sin `ios_signing`: la firma se resuelve por CLI en los scripts.
+      # Sin `instance_type`: se usa la máquina incluida en el plan.
+      flutter: 3.38.3
+      groups:
+        - firebase
+        - apple_signing
+      vars:
+        BUNDLE_ID: familyBudget.com
+        XCODE_WORKSPACE: Runner.xcworkspace
+        XCODE_SCHEME: Runner
+    # Manual o con tags 'appstore-*': nunca en un push normal, para no enviar
+    # una versión a revisión sin querer.
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "appstore-*"
+          include: true
+    scripts:
+      - name: Comprobar variables de entorno
+        script: |
+          set -uo pipefail
+          required=(FIREBASE_IOS_API_KEY FIREBASE_IOS_APP_ID \
+                    FIREBASE_IOS_BUNDLE_ID FIREBASE_MESSAGING_SENDER_ID \
+                    FIREBASE_PROJECT_ID FIREBASE_AUTH_DOMAIN \
+                    FIREBASE_STORAGE_BUCKET CERTIFICATE_PRIVATE_KEY)
+          missing=()
+          for key in "${required[@]}"; do
+            if [ -z "${!key:-}" ]; then missing+=("$key"); fi
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "Faltan variables de Codemagic: ${missing[*]}"
+            echo "Revisa los grupos firebase y apple_signing."
+            exit 1
+          fi
+          if [ "${FIREBASE_IOS_BUNDLE_ID}" != "${BUNDLE_ID}" ]; then
+            echo "FIREBASE_IOS_BUNDLE_ID (${FIREBASE_IOS_BUNDLE_ID}) no coincide con BUNDLE_ID (${BUNDLE_ID})."
+            exit 1
+          fi
+          if [ -z "${APPLE_TEAM_ID:-}" ]; then
+            echo "AVISO: APPLE_TEAM_ID no definido; se toma del perfil."
+          fi
+          echo "Variables verificadas. Bundle id: ${BUNDLE_ID}"
+
+      - name: Verificar ficha de la app en App Store Connect
+        script: |
+          # Sin una ficha cuyo bundle id sea EXACTAMENTE $BUNDLE_ID, el binario
+          # se sube pero Apple lo rechaza y nunca aparece en TestFlight.
+          # Mejor fallar aquí, en segundos, que tras 30 min de build.
+          set -uo pipefail
+          echo "Buscando en App Store Connect una app con bundle id $BUNDLE_ID ..."
+          if ! apps_output=$(app-store-connect apps list \
+                --bundle-id-identifier "$BUNDLE_ID" \
+                --strict-match-identifier 2>&1); then
+            echo "$apps_output"
+            echo "No se pudo consultar App Store Connect."
+            echo "Revisa la integración 'familyBudget' y el rol de la API key (App Manager)."
+            exit 1
+          fi
+          echo "$apps_output"
+          if ! echo "$apps_output" | grep -q "$BUNDLE_ID"; then
+            echo ""
+            echo "No existe ninguna app en App Store Connect con bundle id $BUNDLE_ID."
+            echo "Crea la ficha en appstoreconnect.apple.com -> Apps -> + -> New App"
+            echo "eligiendo ESE bundle id en el desplegable."
+            exit 1
+          fi
+          echo "Ficha encontrada para $BUNDLE_ID."
+
+      - name: Generar .env para flutter_dotenv
+        script: |
+          set -euo pipefail
+          umask 077
+          cat > "$CM_BUILD_DIR/.env" <<EOF
+          FIREBASE_IOS_API_KEY=${FIREBASE_IOS_API_KEY}
+          FIREBASE_IOS_APP_ID=${FIREBASE_IOS_APP_ID}
+          FIREBASE_IOS_BUNDLE_ID=${FIREBASE_IOS_BUNDLE_ID}
+          FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID}
+          FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}
+          FIREBASE_AUTH_DOMAIN=${FIREBASE_AUTH_DOMAIN}
+          FIREBASE_STORAGE_BUCKET=${FIREBASE_STORAGE_BUCKET}
+          FIREBASE_MEASUREMENT_ID=${FIREBASE_MEASUREMENT_ID:-}
+          EOF
+
+      - name: Dependencias
+        script: flutter pub get
+
+      - name: Analisis estatico y pruebas (bloqueante)
+        script: |
+          set -uo pipefail
+          flutter analyze --no-pub > /tmp/analyze.txt 2>&1
+          analyze_code=$?
+          tail -40 /tmp/analyze.txt
+          if grep -qE "^[[:space:]]*(error|warning)[[:space:]]*•" /tmp/analyze.txt; then
+            echo "Hay errores o warnings de análisis: build bloqueado."
+            exit 1
+          fi
+          if ! grep -qE "issues found|No issues found" /tmp/analyze.txt; then
+            echo "El analizador no terminó correctamente (código $analyze_code)."
+            exit 1
+          fi
+          echo "Análisis correcto (los avisos informativos no bloquean)."
+          set -e
+          flutter test --no-pub --reporter compact
+
+      - name: CocoaPods
+        script: |
+          set -euo pipefail
+          cd ios
+          # Sin --repo-update: el runner arranca con la caché CDN vacía y
+          # resuelve siempre contra los specs actuales.
+          pod install
+
+      - name: Preparar keychain de firma
+        script: keychain initialize
+
+      - name: Validar CERTIFICATE_PRIVATE_KEY
+        script: |
+          # Mismo script que se puede ejecutar en local:
+          #   tools/validar_clave_firma.sh ~/Desktop/ios_distribution_private_key
+          set -uo pipefail
+          bash tools/validar_clave_firma.sh
+
+      - name: Obtener/crear certificado y perfil de App Store
+        script: |
+          set -euo pipefail
+          # --create: si no existe un perfil para el bundle id, lo crea.
+          # La API key (integración app_store_connect) y CERTIFICATE_PRIVATE_KEY
+          # los inyecta Codemagic como variables de entorno.
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+
+      - name: Instalar certificado en el keychain
+        script: keychain add-certificates
+
+      - name: Aplicar perfiles y generar ExportOptions
+        script: |
+          set -euo pipefail
+          # use-profiles aplica los perfiles al proyecto y, además, genera el
+          # ExportOptions.plist con el método de exportación y el mapeo
+          # bundle-id -> perfil. No hace falta APPLE_TEAM_ID.
+          # Sin testFlightInternalTestingOnly: ese flag impide que el build
+          # sirva para App Store.
+          xcode-project use-profiles \
+            --archive-method app-store \
+            --export-options-plist="$CM_BUILD_DIR/ios/ExportOptions.plist"
+          echo "--- ExportOptions generado ---"
+          cat "$CM_BUILD_DIR/ios/ExportOptions.plist"
+
+      - name: Verificar firma aplicada al proyecto
+        script: |
+          # Si el proyecto queda en firma AUTOMATICA, el archive se genera sin
+          # perfil y la exportacion falla con:
+          #   exportArchive "Runner.app" requires a provisioning profile
+          # Mejor detectarlo aqui (2 s) que tras 6 min de compilacion.
+          set -uo pipefail
+          proyecto="ios/Runner.xcodeproj/project.pbxproj"
+          echo "--- CODE_SIGN_STYLE ---"
+          grep -oE "CODE_SIGN_STYLE = [A-Za-z]+" "$proyecto" | sort | uniq -c
+          echo "--- PROVISIONING_PROFILE_SPECIFIER ---"
+          grep -oE "PROVISIONING_PROFILE_SPECIFIER = [^;]+" "$proyecto" | sort | uniq -c
+          echo "--- DEVELOPMENT_TEAM ---"
+          grep -oE "DEVELOPMENT_TEAM = [A-Z0-9]+" "$proyecto" | sort | uniq -c
+
+          if ! grep -qE "CODE_SIGN_STYLE = Manual" "$proyecto"; then
+            echo "ERROR: el proyecto quedó en firma automática; el .ipa no se podrá exportar."
+            echo "Revisa que 'xcode-project use-profiles' haya encontrado el perfil de App Store."
+            exit 1
+          fi
+          # El valor va entre comillas: 'PROVISIONING_PROFILE_SPECIFIER = "Nombre";'
+          perfil=$(grep -oE 'PROVISIONING_PROFILE_SPECIFIER = "?[^";]+' "$proyecto" \
+                     | head -1 | sed 's/.*= *//; s/"//g')
+          echo "--- Perfil asignado ---"
+          echo "${perfil:-<ninguno>}"
+          if [ -z "$perfil" ]; then
+            echo "ERROR: el proyecto no tiene un perfil asignado."
+            echo "Revisa que 'xcode-project use-profiles' haya encontrado el perfil de App Store."
+            exit 1
+          fi
+          echo "Firma manual con perfil asignado: $perfil"
+
+      - name: Compilar IPA
+        script: |
+          # Captura la salida completa: si falla se muestran los errores al
+          # final del paso, y si no se genera ningún .ipa se falla aquí (para
+          # no acabar en "No artifacts were found" en Publishing).
+          set -uo pipefail
+
+          build_ipa() {
+            flutter build ipa --release --no-pub \
+              --build-number="$BUILD_NUMBER" \
+              --export-options-plist="$CM_BUILD_DIR/ios/ExportOptions.plist" "$@"
+          }
+
+          if build_ipa > /tmp/ipa_build.log 2>&1; then
+            tail -15 /tmp/ipa_build.log
+          elif grep -q "cannot tree shake icons" /tmp/ipa_build.log; then
+            echo "Aviso: falló el tree-shaking de iconos; reintentando con --no-tree-shake-icons."
+            grep -nE "non-constant instances of IconData" -A6 /tmp/ipa_build.log | head -20 || true
+            if ! build_ipa --no-tree-shake-icons > /tmp/ipa_build.log 2>&1; then
+              echo "=== Ultimas lineas del build ==="
+              tail -60 /tmp/ipa_build.log
+              echo "=== Errores encontrados en el log ==="
+              grep -nE "(^|[[:space:]])error:" /tmp/ipa_build.log | head -40 || true
+              exit 1
+            fi
+            tail -15 /tmp/ipa_build.log
+          else
+            echo "=== Ultimas lineas del build ==="
+            tail -60 /tmp/ipa_build.log
+            echo "=== Errores encontrados en el log ==="
+            grep -nE "(^|[[:space:]])error:" /tmp/ipa_build.log | head -40 || true
+            echo "=== Fin del resumen de errores ==="
+            exit 1
+          fi
+
+          # Respaldo: si el archive existe y solo falló la exportación por
+          # falta de perfil, se exporta a mano con el ExportOptions generado.
+          if [ -d build/ios/archive/Runner.xcarchive ] && \
+             grep -qE "requires a provisioning profile|exportArchive" /tmp/ipa_build.log; then
+            echo "La exportación falló; reintentando con xcodebuild -exportArchive ..."
+            mkdir -p build/ios/ipa
+            if xcodebuild -exportArchive \
+                 -archivePath build/ios/archive/Runner.xcarchive \
+                 -exportPath build/ios/ipa \
+                 -exportOptionsPlist "$CM_BUILD_DIR/ios/ExportOptions.plist" \
+                 -allowProvisioningUpdates > /tmp/export.log 2>&1; then
+              tail -15 /tmp/export.log
+            else
+              echo "=== Errores de la exportación manual ==="
+              tail -40 /tmp/export.log
+            fi
+          fi
+
+          echo "=== Contenido de build/ios/ipa ==="
+          ls -la build/ios/ipa || true
+          if ! ls build/ios/ipa/*.ipa >/dev/null 2>&1; then
+            echo "ERROR: el build terminó sin generar ningún .ipa."
+            echo "=== build/ios ==="
+            ls -la build/ios || true
+            echo "=== build/ios/archive ==="
+            ls -la build/ios/archive 2>/dev/null || true
+            exit 1
+          fi
+          echo "IPA generado correctamente."
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/ipa/*.dSYM.zip
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Sube el build y lo envía a revisión de App Store.
+        # release_type MANUAL: aunque Apple apruebe, no se publica solo; hay
+        # que pulsar "Release" en App Store Connect.
+        submit_to_app_store: true
+        release_type: MANUAL
+        cancel_previous_submissions: true
+        # Además lo deja disponible para el grupo interno de TestFlight.
+        beta_groups:
+          - Family
+
