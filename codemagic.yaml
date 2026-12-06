@@ -218,69 +218,12 @@ workflows:
 
       - name: Validar CERTIFICATE_PRIVATE_KEY
         script: |
-          # Codemagic necesita una clave RSA en formato PEM para crear el
-          # certificado de distribucion. Los errores tipicos al pegarla son:
-          #   - generada sin `-m PEM`        -> formato OpenSSH
-          #   - pegar el .p8 de App Store    -> clave EC (ECDSA), no RSA
-          #   - perder los saltos de linea   -> se pega en una sola linea
-          #   - truncarla al copiar
+          # Mismo script que se puede ejecutar en local:
+          #   tools/validar_clave_firma.sh ~/Desktop/ios_distribution_private_key
+          # Detecta clave OpenSSH, EC/ECDSA (p. ej. el .p8), contenido
+          # truncado y pérdida de saltos de línea.
           set -uo pipefail
-          key="${CERTIFICATE_PRIVATE_KEY:-}"
-          echo "Longitud: ${#key} caracteres"
-          first=$(printf '%s' "$key" | head -1 | tr -d '\r')
-          echo "Primera linea: $first"
-          case "$first" in
-            "-----BEGIN RSA PRIVATE KEY-----")     fmt="RSA (PKCS#1)" ;;
-            "-----BEGIN PRIVATE KEY-----")         fmt="PKCS#8" ;;
-            "-----BEGIN OPENSSH PRIVATE KEY-----") fmt="OpenSSH" ;;
-            "-----BEGIN EC PRIVATE KEY-----")      fmt="EC (PEM)" ;;
-            *)                                     fmt="desconocido" ;;
-          esac
-          echo "Formato detectado: $fmt"
-          case "$fmt" in
-            OpenSSH)
-              echo "ERROR: es una clave OpenSSH. Genérala con:"
-              echo "  ssh-keygen -t rsa -b 2048 -m PEM -f ~/Desktop/ios_distribution_private_key -q -N \"\""
-              exit 1 ;;
-            EC*)
-              echo "ERROR: es una clave EC/ECDSA; Codemagic necesita RSA."
-              echo "Probablemente pegaste el .p8 de App Store Connect en lugar de la clave del certificado."
-              exit 1 ;;
-            desconocido)
-              if printf '%s' "$key" | head -c 200 | grep -q "PRIVATE KEY-----"; then
-                echo "ERROR: la clave se pego sin saltos de linea (todo en una linea)."
-                echo "Debe conservar el formato multilinea del archivo .pem."
-              else
-                echo "ERROR: el valor no contiene una cabecera PEM."
-                echo "Pega el archivo completo, incluidas las lineas BEGIN y END."
-              fi
-              exit 1 ;;
-          esac
-          lineas=$(printf '%s' "$key" | awk 'END{print NR}')
-          echo "Lineas: $lineas"
-          if [ "$lineas" -lt 5 ]; then
-            echo "ERROR: la clave esta incompleta o se pego sin saltos de linea (se esperan ~28 lineas)."
-            exit 1
-          fi
-          if printf '%s' "$key" | tail -1 | grep -q "END RSA PRIVATE KEY"; then :; else
-            if [ "$fmt" = "RSA (PKCS#1)" ]; then
-              echo "ERROR: falta la linea final -----END RSA PRIVATE KEY-----."
-              exit 1
-            fi
-          fi
-          if command -v openssl >/dev/null 2>&1; then
-            info=$(printf '%s\n' "$key" | openssl pkey -noout -text 2>/dev/null || true)
-            if [ -z "$info" ]; then
-              echo "ERROR: openssl no pudo leer la clave (contenido truncado o corrupto)."
-              exit 1
-            fi
-            if printf '%s' "$info" | grep -q "ASN1 OID"; then
-              echo "ERROR: la clave es EC/ECDSA; Codemagic necesita una RSA."
-              exit 1
-            fi
-            echo "openssl valida la clave como RSA."
-          fi
-          echo "Clave privada correcta."
+          bash tools/validar_clave_firma.sh
 
       - name: Obtener/crear certificado y perfil de App Store
         script: |
