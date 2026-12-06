@@ -136,6 +136,34 @@ workflows:
           fi
           echo "Variables verificadas. Bundle id: ${BUNDLE_ID}"
 
+      - name: Verificar ficha de la app en App Store Connect
+        script: |
+          # Sin una ficha cuyo bundle id sea EXACTAMENTE $BUNDLE_ID, el binario
+          # se sube pero Apple lo rechaza y nunca aparece en TestFlight
+          # (ITMS-90076 / "No suitable application records were found").
+          # Mejor fallar aquí, en segundos, que tras 30 min de build.
+          set -uo pipefail
+          echo "Buscando en App Store Connect una app con bundle id $BUNDLE_ID ..."
+          if ! apps_output=$(app-store-connect apps list \
+                --bundle-id-identifier "$BUNDLE_ID" \
+                --strict-match-identifier 2>&1); then
+            echo "$apps_output"
+            echo "No se pudo consultar App Store Connect."
+            echo "Revisa la integración 'app_store_connect' y el rol de la API key (App Manager)."
+            exit 1
+          fi
+          echo "$apps_output"
+          if ! echo "$apps_output" | grep -q "$BUNDLE_ID"; then
+            echo ""
+            echo "No existe ninguna app en App Store Connect con bundle id $BUNDLE_ID."
+            echo "Crea la ficha en appstoreconnect.apple.com -> Apps -> + -> New App"
+            echo "eligiendo ESE bundle id en el desplegable."
+            echo "Si ya creaste la app con otro bundle id, edítala o crea la correcta:"
+            echo "con un bundle id distinto el build nunca aparecera en TestFlight."
+            exit 1
+          fi
+          echo "Ficha encontrada para $BUNDLE_ID."
+
       - name: Generar .env para flutter_dotenv
         script: |
           set -euo pipefail
