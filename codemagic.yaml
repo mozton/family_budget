@@ -6,7 +6,7 @@
 #
 # Antes de usar `ios-testflight` hay que configurar en Codemagic:
 #   1. Integración de App Store Connect (App Store Connect API key) llamada
-#      `app_store_connect` (Settings → Integrations → Developer Portal).
+#      `familyBudget` (Teams → Integrations → Developer Portal).
 #   2. Grupo de variables `firebase_env` con las claves FIREBASE_* del archivo
 #      .env local (el .env NO se versiona: lo genera este workflow).
 #   3. Grupo de variables `apple_signing` con APPLE_TEAM_ID y
@@ -92,7 +92,9 @@ workflows:
     # y los M4, plan Enterprise. Añade la línea cuando lo tengas contratado.
     max_build_duration: 120
     integrations:
-      app_store_connect: app_store_connect
+      # Nombre EXACTO de la integración en Codemagic
+      # (Teams → Integrations → Developer Portal). Debe existir tal cual.
+      app_store_connect: familyBudget
     environment:
       # Sin `ios_signing`: la firma se resuelve por CLI en los scripts de abajo
       # (crea certificado + perfil en el portal). Ver cabecera del archivo.

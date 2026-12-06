@@ -39,13 +39,17 @@ iPhone reales y el protocolo para probar la sincronización de la Fase 5A.
    falla por permisos, usa **Admin**).
 
    **B) En Codemagic** — el campo **App Store Connect API key name** no viene de
-   Apple: es una etiqueta que eliges tú y debe ser exactamente
-   **`app_store_connect`**, porque es el nombre que referencia `codemagic.yaml`:
+   Apple: es una etiqueta que eliges tú. Hoy la integración se llama
+   **`familyBudget`** y así está referenciada en `codemagic.yaml`:
 
    ```yaml
    integrations:
-     app_store_connect: app_store_connect
+     app_store_connect: familyBudget
    ```
+
+   Si la renombras en Codemagic, actualiza esa línea (el valor de la derecha es
+   el nombre de la integración; `app_store_connect` a la izquierda es lo que la
+   expone como variables `APP_STORE_CONNECT_*` y no se toca).
 
    Si lo llamas de otra forma, el build falla con
    `App Store Connect integration "..." does not exist`.
