@@ -230,6 +230,32 @@ workflows:
           echo "--- ExportOptions generado ---"
           cat "$CM_BUILD_DIR/ios/ExportOptions.plist"
 
+      - name: Verificar firma aplicada al proyecto
+        script: |
+          # Si el proyecto queda en firma AUTOMATICA, el archive se genera sin
+          # perfil y la exportacion falla con:
+          #   exportArchive "Runner.app" requires a provisioning profile
+          # Mejor detectarlo aqui (2 s) que tras 6 min de compilacion.
+          set -uo pipefail
+          proyecto="ios/Runner.xcodeproj/project.pbxproj"
+          echo "--- CODE_SIGN_STYLE ---"
+          grep -oE "CODE_SIGN_STYLE = [A-Za-z]+" "$proyecto" | sort | uniq -c
+          echo "--- PROVISIONING_PROFILE_SPECIFIER ---"
+          grep -oE "PROVISIONING_PROFILE_SPECIFIER = [^;]+" "$proyecto" | sort | uniq -c
+          echo "--- DEVELOPMENT_TEAM ---"
+          grep -oE "DEVELOPMENT_TEAM = [A-Z0-9]+" "$proyecto" | sort | uniq -c
+
+          if ! grep -qE "CODE_SIGN_STYLE = Manual" "$proyecto"; then
+            echo "ERROR: el proyecto quedó en firma automática; el .ipa no se podrá exportar."
+            echo "Revisa que 'xcode-project use-profiles' haya encontrado el perfil de App Store."
+            exit 1
+          fi
+          if ! grep -qE "PROVISIONING_PROFILE_SPECIFIER = [^;\"]" "$proyecto"; then
+            echo "ERROR: el proyecto no tiene un perfil asignado (PROVISIONING_PROFILE_SPECIFIER vacío)."
+            exit 1
+          fi
+          echo "Firma manual con perfil asignado."
+
       - name: Compilar IPA
         script: |
           # Captura la salida completa: si falla se muestran los errores al
@@ -263,6 +289,24 @@ workflows:
             grep -nE "(^|[[:space:]])error:" /tmp/ipa_build.log | head -40 || true
             echo "=== Fin del resumen de errores ==="
             exit 1
+          fi
+
+          # Respaldo: si el archive existe y solo falló la exportación por
+          # falta de perfil, se exporta a mano con el ExportOptions generado.
+          if [ -d build/ios/archive/Runner.xcarchive ] && \
+             grep -qE "requires a provisioning profile|exportArchive" /tmp/ipa_build.log; then
+            echo "La exportación falló; reintentando con xcodebuild -exportArchive ..."
+            mkdir -p build/ios/ipa
+            if xcodebuild -exportArchive \
+                 -archivePath build/ios/archive/Runner.xcarchive \
+                 -exportPath build/ios/ipa \
+                 -exportOptionsPlist "$CM_BUILD_DIR/ios/ExportOptions.plist" \
+                 -allowProvisioningUpdates > /tmp/export.log 2>&1; then
+              tail -15 /tmp/export.log
+            else
+              echo "=== Errores de la exportación manual ==="
+              tail -40 /tmp/export.log
+            fi
           fi
 
           echo "=== Contenido de build/ios/ipa ==="
