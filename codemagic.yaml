@@ -140,7 +140,7 @@ workflows:
         script: |
           # Sin una ficha cuyo bundle id sea EXACTAMENTE $BUNDLE_ID, el binario
           # se sube pero Apple lo rechaza y nunca aparece en TestFlight
-          # (ITMS-90076 / "No suitable application records were found").
+          # ("No suitable application records were found" / ITMS-xxxx).
           # Mejor fallar aquí, en segundos, que tras 30 min de build.
           set -uo pipefail
           echo "Buscando en App Store Connect una app con bundle id $BUNDLE_ID ..."
