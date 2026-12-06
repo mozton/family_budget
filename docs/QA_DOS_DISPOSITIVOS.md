@@ -22,10 +22,34 @@ iPhone reales y el protocolo para probar la sincronización de la Fase 5A.
    - SKU libre, por ejemplo `familybudget-ios`.
    - Si el bundle id no aparece en la lista, hay que registrarlo antes en
      *Certificates, Identifiers & Profiles → Identifiers*.
-3. **App Store Connect API key** (para que Codemagic firme y publique):
-   - *Users and Access → Integrations → App Store Connect API → Generate key*.
-   - Rol **App Manager**. Descargar el `.p8` (solo se puede descargar una vez).
-   - Anotar **Key ID** e **Issuer ID**.
+3. **App Store Connect API key** (para que Codemagic firme y publique).
+   Solo la puede crear el *Account Holder* o un *Admin*.
+
+   **A) En Apple** — [appstoreconnect.apple.com](https://appstoreconnect.apple.com) →
+   **Users and Access** → pestaña **Integrations** → **App Store Connect API** →
+   **Team Keys** → **+** (Generate API Key):
+
+   | Campo del diálogo de Codemagic | De dónde sale |
+   |---|---|
+   | **Issuer ID** | Arriba de la tabla de keys, un UUID común a todo el equipo (ej. `7d852fa2-8afd-47ca-…`) |
+   | **Key ID** | Columna de la key que acabas de crear (ej. `CTBX73945F`) |
+   | **API key (.p8)** | Botón **Download API Key** de esa key. **Solo se descarga una vez** |
+
+   Nombre de la key en Apple: `codemagic`. Rol: **App Manager** (si al firmar
+   falla por permisos, usa **Admin**).
+
+   **B) En Codemagic** — el campo **App Store Connect API key name** no viene de
+   Apple: es una etiqueta que eliges tú y debe ser exactamente
+   **`app_store_connect`**, porque es el nombre que referencia `codemagic.yaml`:
+
+   ```yaml
+   integrations:
+     app_store_connect: app_store_connect
+   ```
+
+   Si lo llamas de otra forma, el build falla con
+   `App Store Connect integration "..." does not exist`.
+   No subas el `.p8` al repositorio: lo guarda Codemagic.
 4. **Firebase**: la app iOS debe existir en el proyecto `family-budget-ae861`
    con bundle id `familyBudget.com`. Si cambias el bundle id, hay que registrar
    la nueva app y actualizar `FIREBASE_IOS_BUNDLE_ID` (el CI falla si no
