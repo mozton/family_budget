@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/app_icons.dart';
 import 'package:family_budget/core/utils/firestore_dates.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:flutter/material.dart';
@@ -29,10 +30,7 @@ extension AccountFirebaseMapper on AccountEntity {
       vaultId: map['vaultId'],
       ownerId: map['ownerId'] ?? '',
       name: map['name'] ?? 'Cuenta sin nombre',
-      icon: IconData(
-        map['iconCode'] ?? Icons.account_balance.codePoint,
-        fontFamily: 'MaterialIcons',
-      ),
+      icon: AppIcons.fromCodePoint(map['iconCode'] as int?),
       color: Color(int.parse(map['colorHex'] ?? 'FF9E9E9E', radix: 16)),
       balance: (map['balance'] ?? 0).toDouble(),
       type: AccountType.values.firstWhere(

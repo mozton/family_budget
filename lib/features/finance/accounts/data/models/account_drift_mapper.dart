@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'package:family_budget/core/database/app_database.dart';
+import 'package:family_budget/core/utils/app_icons.dart';
 import 'package:family_budget/core/database/sync_columns.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 
@@ -11,11 +12,9 @@ extension AccountDataMapper on AccountData {
       id: id.toString(),
       remoteId: remoteId ?? const Uuid().v4(),
       name: name,
-      icon: IconData(
-        iconCodePoint,
-        fontFamily: "tabler-icons",
-        fontPackage: "flutter_tabler_icons",
-      ),
+      // Instancia const del catálogo: el release necesita `const IconData`
+      // para poder hacer tree-shaking del font.
+      icon: AppIcons.fromCodePoint(iconCodePoint),
       color: Color(colorValue),
       type: AccountType.values[type],
       balance: balance,

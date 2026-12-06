@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/app_icons.dart';
 import 'package:family_budget/core/utils/firestore_dates.dart';
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:flutter/material.dart';
@@ -33,10 +34,7 @@ extension CategoryFirebaseMapper on CategoryEntity {
       vaultId: map['vaultId'],
       ownerId: map['ownerId'] ?? '',
       name: map['name'] ?? 'Categoría sin nombre',
-      icon: IconData(
-        map['iconCode'] ?? Icons.category.codePoint,
-        fontFamily: 'MaterialIcons',
-      ),
+      icon: AppIcons.fromCodePoint(map['iconCode'] as int?),
       color: map['colorHex'] != null
           ? Color(int.parse(map['colorHex'], radix: 16))
           : null,

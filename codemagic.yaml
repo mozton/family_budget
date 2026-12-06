@@ -281,14 +281,29 @@ workflows:
           if flutter "${args[@]}" > /tmp/ipa_build.log 2>&1; then
             tail -15 /tmp/ipa_build.log
             echo "IPA generado."
-          else
-            echo "=== Ultimas lineas del build ==="
-            tail -60 /tmp/ipa_build.log
-            echo "=== Errores encontrados en el log ==="
-            grep -nE "(^|[[:space:]])error:" /tmp/ipa_build.log | head -40 || true
-            echo "=== Fin del resumen de errores ==="
-            exit 1
+            exit 0
           fi
+
+          # Red de seguridad: si el unico fallo es el tree-shaking de iconos
+          # (alguna instancia de IconData no constante), se reintenta sin
+          # tree-shaking para no bloquear la entrega.
+          if grep -q "cannot tree shake icons" /tmp/ipa_build.log; then
+            echo "Aviso: fallo el tree-shaking de iconos; reintentando con --no-tree-shake-icons."
+            grep -nE "non-constant instances of IconData" -A6 /tmp/ipa_build.log | head -20 || true
+            if flutter "${args[@]}" --no-tree-shake-icons > /tmp/ipa_build2.log 2>&1; then
+              tail -15 /tmp/ipa_build2.log
+              echo "IPA generado (sin tree-shaking de iconos)."
+              exit 0
+            fi
+            cp /tmp/ipa_build2.log /tmp/ipa_build.log
+          fi
+
+          echo "=== Ultimas lineas del build ==="
+          tail -60 /tmp/ipa_build.log
+          echo "=== Errores encontrados en el log ==="
+          grep -nE "(^|[[:space:]])error:" /tmp/ipa_build.log | head -40 || true
+          echo "=== Fin del resumen de errores ==="
+          exit 1
 
     artifacts:
       - /tmp/test-output.txt
