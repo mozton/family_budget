@@ -5,6 +5,13 @@ import 'package:family_budget/features/finance/categories/presentation/bloc/cate
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+/// Diálogo de opciones de una categoría (editar / eliminar).
+///
+/// Importante: `DeleteAccountOrCategoryDialog` **ya cierra el diálogo** antes
+/// de invocar los callbacks, así que aquí no se debe volver a hacer `pop`.
+/// Un segundo `pop` cerraba además la pantalla desde la que se abrió el
+/// diálogo y dejaba un `context` desactivado; en release eso se veía como
+/// pantalla negra bloqueada al pulsar "Editar".
 void showCategoryOptionsDialog(BuildContext context, CategoryEntity category) {
   showDialog(
     context: context,
@@ -14,11 +21,16 @@ void showCategoryOptionsDialog(BuildContext context, CategoryEntity category) {
         detail:
             'Estás a punto de modificar esta categoria. Elige si quieres editar sus detalles o eliminarla por completo.',
         onEdit: () {
-          Navigator.pop(dialogContext); // Cerramos el diálogo antes de navegar
+          // El diálogo ya se cerró; comprobamos que la pantalla siga viva.
+          if (!context.mounted) {
+            return;
+          }
           Navigator.pushNamed(context, '/edit_category', arguments: category);
         },
         onDelete: () {
-          Navigator.pop(dialogContext); // Cerramos el diálogo antes de borrar
+          if (!context.mounted) {
+            return;
+          }
           context.read<CategoryBloc>().add(
             DeleteCategoryEvent(category.remoteId),
           );

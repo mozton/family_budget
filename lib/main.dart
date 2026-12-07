@@ -19,6 +19,14 @@ void main() async {
   // 1. Asegurar que los bindings de Flutter estén listos
   WidgetsFlutterBinding.ensureInitialized();
 
+  // En release, un error al construir una pantalla se muestra como pantalla
+  // negra sin ninguna pista (así se veía el fallo de "editar categoría").
+  // Esto lo convierte en un mensaje legible y deja el detalle en el log.
+  ErrorWidget.builder = (details) {
+    debugPrint('Error de UI: ${details.exception}');
+    return const _PantallaConError();
+  };
+
   // 2. Cargar variables de entorno desde el archivo .env
   await dotenv.load(fileName: '.env');
 
@@ -57,6 +65,33 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'nidoa',
       home: const AuthGate(),
+    );
+  }
+}
+
+/// Se muestra en lugar de una pantalla negra cuando un widget falla al
+/// construirse en release. No depende de MaterialApp ni de fuentes de red.
+class _PantallaConError extends StatelessWidget {
+  const _PantallaConError();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Directionality(
+      textDirection: TextDirection.ltr,
+      child: ColoredBox(
+        color: Color(0xFFFDFBFF),
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'No se pudo mostrar esta pantalla.\n'
+              'Vuelve atrás e inténtalo de nuevo.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, color: Color(0xFF1F2937)),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
