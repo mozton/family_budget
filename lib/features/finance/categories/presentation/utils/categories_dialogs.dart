@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/confirm_delete_dialog.dart';
 import 'package:family_budget/core/utils/delete_dialog.dart';
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
@@ -27,8 +28,21 @@ void showCategoryOptionsDialog(BuildContext context, CategoryEntity category) {
           }
           Navigator.pushNamed(context, '/edit_category', arguments: category);
         },
-        onDelete: () {
+        onDelete: () async {
           if (!context.mounted) {
+            return;
+          }
+          // Segundo paso: borrar una categoría no debe ser un solo toque.
+          final confirmado = await showConfirmDeleteDialog(
+            context,
+            title: '¿Eliminar "${category.name}"?',
+            message:
+                'La categoría dejará de aparecer en tus listas y en las del '
+                'otro dispositivo. Los movimientos que la usan se conservan, '
+                'pero ya no se agruparán en ella. No se puede deshacer desde '
+                'la app.',
+          );
+          if (!confirmado || !context.mounted) {
             return;
           }
           context.read<CategoryBloc>().add(

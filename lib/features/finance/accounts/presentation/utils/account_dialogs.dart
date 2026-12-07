@@ -1,3 +1,4 @@
+import 'package:family_budget/core/utils/confirm_delete_dialog.dart';
 import 'package:family_budget/core/utils/delete_dialog.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
@@ -24,13 +25,23 @@ void showAccountOptionsDialog(BuildContext context, AccountEntity account) {
           }
           Navigator.pushNamed(context, '/edit_account', arguments: account);
         },
-        onDelete: () {
+        onDelete: () async {
           if (!context.mounted) {
             return;
           }
-          context.read<AccountBloc>().add(
-            DeleteAccountEvent(account.id),
+          // Igual que en categorías: confirmación explícita antes de borrar.
+          final confirmado = await showConfirmDeleteDialog(
+            context,
+            title: '¿Eliminar "${account.name}"?',
+            message:
+                'La cuenta dejará de aparecer en tus listas y en las del otro '
+                'dispositivo. Los movimientos que la usan se conservan. No se '
+                'puede deshacer desde la app.',
           );
+          if (!confirmado || !context.mounted) {
+            return;
+          }
+          context.read<AccountBloc>().add(DeleteAccountEvent(account.id));
         },
       );
     },
