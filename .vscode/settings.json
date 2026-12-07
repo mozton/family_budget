@@ -1,0 +1,22 @@
+{
+  // Ruta explícita al SDK: evita el "flutter: command not found" / "Unable to
+  // find Flutter SDK" cuando el IDE arranca sin el PATH del terminal.
+  "dart.flutterSdkPath": "/Users/zamirflorentinoortega/Development/flutter",
+  // No indexar artefactos generados: acelera la búsqueda y el análisis.
+  "files.exclude": {
+    "**/.dart_tool": true,
+    "**/build": true,
+    "ios/Pods": true
+  },
+  "search.exclude": {
+    "**/.dart_tool": true,
+    "**/build": true,
+    "ios/Pods": true,
+    "ios/.symlinks": true
+  },
+  "files.watcherExclude": {
+    "**/build/**": true,
+    "ios/Pods/**": true,
+    "**/.dart_tool/**": true
+  }
+}

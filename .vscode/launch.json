@@ -1,0 +1,31 @@
+{
+  // Configuraciones de arranque para VS Code / Antigravity (F5).
+  //
+  // El dispositivo se elige en la barra de estado inferior del IDE (donde
+  // aparece "Flutter" y el nombre del teléfono). No se fija aquí a propósito:
+  // un UDID escrito a mano deja de servir en cuanto cambias de teléfono.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "nidoa · dispositivo (debug)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "debug"
+    },
+    {
+      "name": "nidoa · dispositivo (release)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "release"
+    },
+    {
+      "name": "nidoa · perfil",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "flutterMode": "profile"
+    }
+  ]
+}
