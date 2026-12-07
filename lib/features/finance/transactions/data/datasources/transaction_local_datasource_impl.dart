@@ -170,6 +170,7 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
 
   @override
   Future<List<TransactionEntity>> getTransactions() async {
+    await _ensureRemoteIds();
     await _claimLegacyTransactions();
     final query = database.select(database.transactions)
       ..where(
@@ -560,4 +561,26 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
         ))
         .getSingleOrNull();
   }
+
+  /// Asigna un `remoteId` a las filas que no lo tienen (datos de versiones
+  /// anteriores). Sin id remoto, la fila no puede publicarse ni marcarse como
+  /// sincronizada: quedaba pendiente para siempre y la reconciliación la
+  /// conservaba en cada ciclo ("keptLocal" sin fin).
+  Future<void> _ensureRemoteIds() async {
+    final sinId =
+        await (database.select(database.transactions)
+              ..where((t) => t.vaultId.equals(vaultId) & t.remoteId.isNull()))
+            .get();
+    for (final row in sinId) {
+      await (database.update(database.transactions)
+            ..where((t) => t.id.equals(row.id)))
+          .write(
+            TransactionsCompanion(
+              remoteId: Value(const Uuid().v4()),
+              syncStatus: const Value(SyncStatus.pendingCreate),
+            ),
+          );
+    }
+  }
+
 }

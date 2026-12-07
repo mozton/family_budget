@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
 import 'package:family_budget/core/database/app_database.dart';
 import 'package:family_budget/core/database/sync_columns.dart';
 import 'package:family_budget/core/database/sync_metadata.dart';
@@ -88,6 +89,7 @@ class AccountLocalDataSourceImpl implements AccountLocalDataSource {
 
   @override
   Future<List<AccountEntity>> getAccounts() async {
+    await _ensureRemoteIds();
     await _claimLegacyAccounts();
     final accountList = await (database.select(
       database.accounts,
@@ -290,4 +292,26 @@ class AccountLocalDataSourceImpl implements AccountLocalDataSource {
           ..where((a) => a.vaultId.isIn(_legacyVaultIds)))
         .write(AccountsCompanion(vaultId: Value(vaultId)));
   }
+
+  /// Asigna un `remoteId` a las filas que no lo tienen (datos de versiones
+  /// anteriores). Sin id remoto, la fila no puede publicarse ni marcarse como
+  /// sincronizada: quedaba pendiente para siempre y la reconciliación la
+  /// conservaba en cada ciclo ("keptLocal" sin fin).
+  Future<void> _ensureRemoteIds() async {
+    final sinId =
+        await (database.select(database.accounts)
+              ..where((t) => t.vaultId.equals(vaultId) & t.remoteId.isNull()))
+            .get();
+    for (final row in sinId) {
+      await (database.update(database.accounts)
+            ..where((t) => t.id.equals(row.id)))
+          .write(
+            AccountsCompanion(
+              remoteId: Value(const Uuid().v4()),
+              syncStatus: const Value(SyncStatus.pendingCreate),
+            ),
+          );
+    }
+  }
+
 }
