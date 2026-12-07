@@ -4,7 +4,13 @@
 #
 # Uso:
 #   tools/reparar_entorno_ios.sh            # solo informa
-#   tools/reparar_entorno_ios.sh --apply    # repara lo que pueda
+#   tools/reparar_entorno_ios.sh --apply    # repara lo NO destructivo
+#   tools/reparar_entorno_ios.sh --apply --force-cleancache
+#                                           # además borra DerivedData
+#
+# IMPORTANTE: DerivedData es la caché de compilación de los pods
+# (Firebase/gRPC). Borrarla obliga a recompilar ~15-20 min, así que solo se
+# elimina con el flag explícito --force-cleancache y con Xcode cerrado.
 #
 # Comprueba:
 #   1. Binario del engine de Flutter (se pierde cuando el disco se llena).
@@ -15,7 +21,13 @@
 set -uo pipefail
 
 APLICAR=false
-[ "${1:-}" = "--apply" ] && APLICAR=true
+FORZAR_LIMPIEZA=false
+for arg in "$@"; do
+  case "$arg" in
+    --apply) APLICAR=true ;;
+    --force-cleancache) FORZAR_LIMPIEZA=true ;;
+  esac
+done
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FLUTTER_ROOT="$(cd "$RAIZ" && flutter --version --machine 2>/dev/null | sed -n 's/.*"flutterRoot":"\([^"]*\)".*/\1/p')"
@@ -72,9 +84,18 @@ if pgrep -x Xcode >/dev/null; then
 elif [ ! -d "$DERIVED" ]; then
   ok "no existe (se recrea en el próximo build)"
 else
-  aviso "DerivedData ocupa $(du -sh "$DERIVED" 2>/dev/null | cut -f1)"
-  if $APLICAR; then
-    rm -rf "$DERIVED"/* && echo "      limpiado"
+  tam=$(du -sh "$DERIVED" 2>/dev/null | cut -f1)
+  if $FORZAR_LIMPIEZA; then
+    aviso "DerivedData ocupa $tam y se va a BORRAR (--force-cleancache)"
+    echo "      Se recompilarán los pods: +15-20 min en el próximo build."
+    if $APLICAR; then
+      rm -rf "$DERIVED"/* && echo "      limpiado"
+    fi
+  else
+    # No es un problema: es la caché que hace rápidos los builds.
+    ok "DerivedData ocupa $tam (caché de pods, NO se toca)"
+    echo "      Solo bórrala si hay un error de base de datos de build, y con:"
+    echo "      $0 --apply --force-cleancache"
   fi
 fi
 

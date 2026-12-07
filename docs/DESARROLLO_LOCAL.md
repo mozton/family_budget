@@ -44,7 +44,8 @@ aplica cambios en ~1–2 s.
 
 - **No** borrar `~/Library/Developer/Xcode/DerivedData` "por si acaso": es la
   caché que hace rápidos los builds. Solo si está corrupto (los errores de
-  arriba).
+  arriba) y **con autorización explícita**: cuesta 15–20 min de recompilación.
+  `tools/reparar_entorno_ios.sh` ya no la toca sin `--force-cleancache`.
 - **No** `flutter clean` salvo que un build quede imposible: se lleva por
   delante toda la compilación de pods.
 - **No** lanzar el IDE y Xcode a la vez.
@@ -52,8 +53,9 @@ aplica cambios en ~1–2 s.
 ## Si algo se rompe
 
 ```bash
-./tools/reparar_entorno_ios.sh          # diagnostica (no borra nada)
-./tools/reparar_entorno_ios.sh --apply  # repara (con Xcode cerrado)
+./tools/reparar_entorno_ios.sh                       # diagnostica (no borra nada)
+./tools/reparar_entorno_ios.sh --apply               # repara lo no destructivo
+./tools/reparar_entorno_ios.sh --apply --force-cleancache  # borra DerivedData (último recurso)
 ```
 
 Comprueba: binario del engine de Flutter, procesos huérfanos, lockfile de
