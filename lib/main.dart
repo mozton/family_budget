@@ -4,6 +4,8 @@ import 'package:family_budget/features/auth/data/repositories/firebase_auth_repo
 import 'package:family_budget/features/auth/presentation/auth_gate.dart';
 import 'package:family_budget/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:family_budget/features/auth/presentation/bloc/auth_event.dart';
+import 'package:family_budget/features/profile/data/repositories/firebase_account_deletion_repository.dart';
+import 'package:family_budget/features/profile/domain/repositories/account_deletion_repository.dart';
 import 'package:family_budget/features/vault/data/repositories/firebase_vault_repository.dart';
 import 'package:family_budget/features/vault/domain/repositories/vault_repository.dart';
 
@@ -39,6 +41,13 @@ void main() async {
   // 2. INICIALIZAR APP DATABASE (Drift)
   final appDatabase = AppDatabase();
 
+  final accountDeletionRepository = FirebaseAccountDeletionRepository(
+    auth: FirebaseAuth.instance,
+    firestore: firestore,
+    database: appDatabase,
+    vaultRepository: vaultRepository,
+  );
+
   // 6. CORRER LA APP
   runApp(
     MultiBlocProvider(
@@ -46,6 +55,9 @@ void main() async {
         RepositoryProvider<AppDatabase>.value(value: appDatabase),
         RepositoryProvider<FirebaseFirestore>.value(value: firestore),
         RepositoryProvider<VaultRepository>.value(value: vaultRepository),
+        RepositoryProvider<AccountDeletionRepository>.value(
+          value: accountDeletionRepository,
+        ),
 
         BlocProvider(
           create: (_) => AuthBloc(authRepository)..add(const AuthStarted()),

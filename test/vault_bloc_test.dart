@@ -113,6 +113,9 @@ class _FakeVaultRepository implements VaultRepository {
   Future<String?> getActiveVaultId(String userId) async => activeVaultId;
 
   @override
+  Future<void> forgetActiveVault(String userId) async => activeVaultId = null;
+
+  @override
   Future<void> setActiveVaultId({
     required String userId,
     required String vaultId,

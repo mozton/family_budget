@@ -207,6 +207,12 @@ class FirebaseVaultRepository implements VaultRepository {
     return prefs.getString(_activeVaultKey(userId));
   }
 
+  @override
+  Future<void> forgetActiveVault(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_activeVaultKey(userId));
+  }
+
   Future<void> _saveActiveVaultId(String userId, String vaultId) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_activeVaultKey(userId), vaultId);

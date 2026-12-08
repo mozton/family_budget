@@ -19,4 +19,10 @@ abstract class VaultRepository {
   });
 
   Future<String?> getActiveVaultId(String userId);
+
+  /// Olvida la bóveda activa de [userId] en este dispositivo.
+  ///
+  /// Se usa al eliminar la cuenta: si el identificador sobrevive al usuario,
+  /// la siguiente sesión arrancaría apuntando a una bóveda que ya no existe.
+  Future<void> forgetActiveVault(String userId);
 }

@@ -9,6 +9,8 @@ import 'package:family_budget/features/finance/transactions/presentation/bloc/tr
 import 'package:family_budget/features/finance/sync/data/sync_engine.dart';
 import 'package:family_budget/features/finance/sync/presentation/sync_status_card.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
+import 'package:family_budget/features/profile/presentation/pages/privacy_policy_screen.dart';
+import 'package:family_budget/features/profile/presentation/widgets/delete_account_dialog.dart';
 import 'package:family_budget/features/vault/domain/entities/vault_entity.dart';
 import 'package:family_budget/features/vault/presentation/bloc/vault_bloc.dart';
 import 'package:flutter/material.dart';
@@ -118,6 +120,8 @@ class ProfileScreen extends StatelessWidget {
                 SyncStatusCard(engine: _syncEngine(context)!),
               ],
               const SizedBox(height: 40),
+              _buildPrivacyTile(context),
+              const SizedBox(height: 12),
               // Reset Database
               GestureDetector(
                 onTap: () => _confirmClearCache(context),
@@ -169,6 +173,20 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 8),
+              // Requisito de Apple (5.1.1(v)): eliminar la cuenta debe poder
+              // hacerse desde la app, no por correo a soporte.
+              TextButton(
+                onPressed: () => DeleteAccountDialog.show(context),
+                child: Text(
+                  "Eliminar mi cuenta",
+                  style: GoogleFonts.quicksand(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey[400],
+                  ),
+                ),
+              ),
               const SizedBox(height: 100), // Espacio para el Navbar
             ],
           ),
@@ -180,6 +198,52 @@ class ProfileScreen extends StatelessWidget {
   /// Motor de sincronización del vault activo, si está disponible.
   SyncEngine? _syncEngine(BuildContext context) =>
       SyncStatusCard.maybeEngineOf(context);
+
+  /// Acceso a la política de privacidad: Apple la exige alcanzable desde la
+  /// propia app (guía 5.1.1), no solo en la ficha de la tienda.
+  Widget _buildPrivacyTile(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const PrivacyPolicyScreen(),
+        ),
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFF3F4F6)),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              TablerIcons.shield_lock,
+              size: 20,
+              color: Color(0xFF7C3AED),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                "Política de privacidad",
+                style: GoogleFonts.quicksand(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: const Color(0xFF1F2937),
+                ),
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: Colors.grey,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _confirmClearCache(BuildContext context) async {
     final confirmed = await showDialog<bool>(
