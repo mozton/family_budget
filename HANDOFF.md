@@ -1,9 +1,10 @@
 # HANDOFF — family_budget · **nidoa**
 
-Documento de traspaso. Actualizado: **2026-12-07** (sesión de CI, TestFlight, iOS y corrección de bugs).
+Documento de traspaso. Actualizado: **2026-12-07** (sesión de CI/TestFlight y
+sesión de preparación del envío a App Store).
 
 Workspace: `/Users/zamirflorentinoortega/Desktop/flutter/family_budget`
-Rama: `main` · último commit: `7b99f02` · tag `v1.0.0` → `d78d961` (3 commits atrás)
+Rama: `main` · último commit: `55e8f62` **+ cambios de esta sesión sin commitear** · tag `v1.0.0` → `d78d961` (3 commits atrás)
 
 ---
 
@@ -27,14 +28,15 @@ Estado del código: **estable y verificado**.
 | Comprobación | Resultado |
 |---|---|
 | `dart analyze` | **0 errores, 0 warnings** (11 avisos informativos preexistentes) |
-| `flutter test` | **84/84** en verde (24 archivos de prueba) |
+| `flutter test` | **97/97** en verde (25 archivos de prueba) |
 | Build iOS **device release** | OK · `Runner.app` **51.5 MB** (antes 745 MB) |
 | Build iOS **device debug** | 16m13s en frío · **~50 s en caliente** |
 | App instalada en iPhone 14 Pro | `nidoa 1.0.0 (1)` — bundle `familyBudget.com` |
 | CocoaPods | 26 pods (antes 78) · 91 MB |
 | CI | 3 workflows en `codemagic.yaml` |
-| TestFlight | build 14 **procesado** y asignado a grupos `Family` y `Testers` |
-| Invitaciones TestFlight | ❌ **no llegan al dispositivo** (pendiente A.1) |
+| TestFlight | build 14 y `b2cb524e…` **procesados** (el 2.º en la app de App Store) |
+| Invitaciones TestFlight | ❌ **no llegan**: `Family` es grupo interno, la API no asigna builds y el probador no era usuario del equipo (ver A.1) |
+| Storyboard + assets iOS | `ibtool` y `actool` compilan sin errores (launch image 140/280/420 px, opaca) |
 
 ---
 
@@ -45,7 +47,7 @@ Estado del código: **estable y verificado**.
 | Workflow | Nombre visible | Disparo | Qué hace |
 |---|---|---|---|
 | `validate` | Flutter · analyze + tests | push / PR | analyze (gate por contenido) + 84 tests |
-| `ios-testflight` | iOS · TestFlight | tag `v*` o manual | IPA **solo interno** + grupo `Family` |
+| `ios-testflight` | iOS · TestFlight | tag `v*` o manual | IPA **solo interno** (sin `beta_groups`: los internos no se asignan) |
 | `ios-appstore` | iOS · App Store | tag `appstore-*` o manual | IPA + `submit_to_app_store` (release MANUAL) |
 
 Guardas que ya incluye (cada una evita un fallo real que nos costó un build):
@@ -82,6 +84,9 @@ Guardas que ya incluye (cada una evita un fallo real que nos costó un build):
 |---|---|
 | `tools/reparar_entorno_ios.sh` | Diagnostica el entorno iOS (engine, lock, DerivedData, pods, disco). **No borra caché** sin `--force-cleancache`. |
 | `tools/validar_clave_firma.sh` | Valida `CERTIFICATE_PRIVATE_KEY` (mismo script que usa el CI). |
+| `tools/generar_launch_image.sh` | Regenera la imagen de arranque iOS (140/280/420 px) desde el máster de marca. |
+| `docs/APP_STORE.md` | Guía del envío a App Store: cuenta demo, notas de revisión, metadatos y checklist. |
+| `docs/legal/politica-de-privacidad.html` | Texto publicable de la política (GitHub Pages → URL de ASC). |
 | `docs/DESARROLLO_LOCAL.md` | Flujo diario: un solo compilador, caché, hot reload, QA. |
 | `docs/QA_DOS_DISPOSITIVOS.md` | Protocolo de 12 pasos para probar la sincronización. |
 | `.vscode/launch.json` / `settings.json` | F5 debug/release/perfil + ruta del SDK. |
@@ -103,38 +108,83 @@ Guardas que ya incluye (cada una evita un fallo real que nos costó un build):
 7. **Iconos `const`** vía `core/utils/app_icons.dart` (necesario para el tree-shaking
    del release).
 
+### 3.6 Preparación del envío a App Store (sesión actual)
+
+1. **Borrado de cuenta in-app** (guía 5.1.1(v)) — `Perfil → Eliminar mi cuenta`:
+   - pide la contraseña (reautenticación; Firebase la exige para borrar cuentas);
+   - `decideVaultExit` (política pura, probada) decide por bóveda: único miembro →
+     se borra la bóveda con sus datos; dueño con más gente → traspasa la propiedad
+     al miembro más antiguo; miembro → solo sale;
+   - borra sus movimientos **privados** (quedarían huérfanos) y conserva los
+     compartidos; borra sus invitaciones y su documento `users/{uid}`;
+   - limpia la caché local (`clearLocalCache` + `forgetActiveVault`) y por último
+     la cuenta de Firebase, que devuelve al usuario al login;
+   - es idempotente: si falla a medias, reintentar continúa; la cuenta no se borra
+     hasta el último paso.
+   Archivos: `features/profile/{domain,data,presentation}`,
+   `features/vault/domain/services/vault_exit_policy.dart`,
+   `test/account_deletion_test.dart` (13 casos).
+2. **Reglas de Firestore** (`firestore.rules`) — dos huecos que el borrado destapó:
+   un miembro **no podía** sacarse a sí mismo de `memberIds` (solo se podía añadir)
+   y `vaultInvites` tenía `list: false`, así que no se podían encontrar los códigos
+   propios. Se permite la salida **solo de uno mismo** y el listado **solo de las
+   invitaciones propias**. ⚠️ **Hay que desplegarlas**: `firebase deploy --only firestore:rules`.
+3. **Launch image** real (`LaunchImage.imageset` 140/280/420 px desde el máster de
+   marca, `contentMode=scaleAspectFit`, fondo `#FAF8FB` = el del icono, sin
+   costuras). Regenerable con `tools/generar_launch_image.sh`.
+4. **Política de privacidad**: `docs/legal/politica-de-privacidad.html` (publicable)
+   y pantalla in-app `PrivacyPolicyScreen` con el mismo texto, accesible desde
+   `Perfil`. Contacto y URL centralizados en `lib/core/utils/nidoa_legal.dart`.
+5. **Guía completa del envío**: `docs/APP_STORE.md` (bloqueantes, cuenta demo,
+   notas de revisión en inglés, metadatos y App Privacy).
+
 ---
 
 ## 4. PENDIENTES
 
-### A. Bloqueantes para TestFlight (no son de código)
+### A. TestFlight
 
-1. **Las invitaciones nunca llegan al iPhone.** El build 14 está en los grupos
-   `Family` y `Testers`, con estado *Invitado*. Probado sin éxito: reenviar 2 veces.
-   Siguientes pasos, en orden:
-   - App Store Connect → TestFlight → **Información para las pruebas**: rellenar
-     *Feedback Email* (Apple bloquea el envío de invitaciones sin ello).
-   - Quitar el probador del grupo y volver a añadirlo (fuerza invitación nueva).
-   - Revisar spam/Promociones en Gmail (`from:apple.com`).
-   - Si sigue: cambiar el email del probador a otra cuenta que se controle.
-   - Vía que no depende del correo: **pruebas externas con enlace** (rellenar
-     *Beta App Information* + *Beta App Review Information*, crear grupo externo).
-   - La cuenta del iPhone (`zamirfx3@gmail.com`) **sí** coincide con la invitada.
-2. **El disparo por tag no arranca builds.** Lanzar a mano (*Start new build* →
+1. ~~**Las invitaciones nunca llegan al iPhone.**~~ **CAUSA ENCONTRADA** (log del
+   build de App Store): el publishing de Codemagic fallaba con
+   `Builds cannot be assigned to this internal group. Cannot add internal group
+   to a build.` → `Family` es un grupo **interno**.
+   - La API de App Store Connect **no permite** asignar builds a grupos internos:
+     los probadores internos ven automáticamente todos los builds procesados. Por
+     eso el reenviar invitaciones y el `beta_groups` del CI nunca podían funcionar.
+   - Un probador interno **es un usuario del equipo**, no un correo invitado a un
+     build: App Store Connect → *Users and Access* → invitar el Apple ID → aceptar
+     el correo de Apple → activar doble factor → instalar TestFlight e iniciar
+     sesión con **ese mismo Apple ID**. La app aparece en la lista, sin enlace.
+   - Si el Apple ID no es usuario del equipo, no llega nada nunca: es el síntoma
+     que teníamos. Para probadores que **no** son del equipo hace falta un grupo
+     **externo** (Beta App Review + enlace público).
+   - `codemagic.yaml` corregido: quitado `beta_groups` de `ios-testflight` y de
+     `ios-appstore` (además, al fallar el publishing se perdía el
+     `submit_to_app_store` de esa pasada).
+2. **Comprobar en ASC si el build `b2cb524e…` llegó a revisión de App Store.**
+   Como el publishing falló en el paso del grupo, lo más probable es que el
+   `submit_to_app_store` no se ejecutara. Si falta: ASC → la versión → *Build* →
+   elegir el build → *Submit for review*. El build **sí** está procesado y
+   disponible en TestFlight.
+3. **El disparo por tag no arranca builds.** Lanzar a mano (*Start new build* →
    *Tag* → `v1.0.0` → `iOS · TestFlight`) o arreglar el webhook
    (*Repository settings → Update webhook*) y probar con un tag nuevo (`v1.0.1`).
-3. Recordatorio: el post-proceso de Codemagic **no rompe el build** si el grupo o
-   la revisión fallan. Hay que confirmar en ASC que el build llegó al grupo.
 
 ### B. Bloqueantes para App Store (el workflow `ios-appstore` está listo)
 
-| # | Bloqueo | Dónde se arregla |
-|---|---|---|
-| 1 | **Launch image** de plantilla (el log del archive lo avisa) | assets iOS |
-| 2 | **Borrado de cuenta dentro de la app** (guía 5.1.1(v)) | **código** |
-| 3 | **URL de política de privacidad** | App Store Connect |
-| 4 | **Cuenta demo** para el revisor (la app exige login) | App Review Information |
-| 5 | Metadatos: capturas, descripción, keywords, soporte, categoría, edad | App Store Connect |
+| # | Bloqueo | Estado | Dónde |
+|---|---|---|---|
+| 1 | **Launch image** de plantilla (el log del archive lo avisa) | ✅ hecho | `LaunchImage.imageset` + `LaunchScreen.storyboard` |
+| 2 | **Borrado de cuenta dentro de la app** (guía 5.1.1(v)) | ✅ hecho en código | `features/profile/**` + `firestore.rules` |
+| 3 | **URL de política de privacidad** | texto listo · falta publicar | `docs/legal/…html` → GitHub Pages → ASC |
+| 4 | **Cuenta demo** para el revisor (la app exige login) | procedimiento listo · falta crearla | `docs/APP_STORE.md` §4 |
+| 5 | Metadatos: capturas, descripción, keywords, soporte, categoría, edad, App Privacy | pendiente | App Store Connect |
+| 6 | **Desplegar las reglas nuevas** | pendiente | `firebase deploy --only firestore:rules` |
+
+Lo que queda de la lista **no se puede hacer desde el repo**: son la consola de
+App Store Connect, el hosting de la política y el despliegue de reglas.
+El detalle operativo, con los textos de revisión en inglés, está en
+`docs/APP_STORE.md`.
 
 Además: no aceptar el diálogo de Xcode **"Update to recommended settings"** —
 quita `ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES`, necesaria con pods Swift (Firebase).
@@ -164,6 +214,8 @@ quita `ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES`, necesaria con pods Swift (Firebas
    `~/Desktop` (está sincronizado con iCloud y ralentiza `pod install`).
 3. **Reglas de Firestore**: confirmar `firebase deploy --only firestore:rules`
    contra el proyecto real (hasta ahora solo se validaron en el emulador).
+   **Obligatorio antes del próximo build**: el borrado de cuenta depende de las
+   reglas nuevas (salida de un miembro y listado de invitaciones propias).
 4. `APPLE_TEAM_ID = 8DNU3G246F` (opcional; hoy se toma del perfil).
 
 ---
@@ -211,7 +263,7 @@ privada viven solo en Codemagic).
 | Team ID | `8DNU3G246F` |
 | Integración Codemagic | `familyBudget` |
 | Grupos de variables | `firebase`, `apple_signing` (`CERTIFICATE_PRIVATE_KEY`) |
-| Grupo TestFlight | `Family` (+ `Testers`) |
+| TestFlight | Grupo interno `Family`; los probadores son **usuarios del equipo** (Users and Access), no invitados por build |
 | iPhone de pruebas | UDID `00008120-00116C9114B8C01E` (iPhone 14 Pro, iOS 27.2.1) |
 | Nombre en ASC | **BudgetFamily** (distinto de `nidoa`; se cambia en App Info) |
 

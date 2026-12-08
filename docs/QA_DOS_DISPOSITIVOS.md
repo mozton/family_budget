@@ -101,10 +101,15 @@ iPhone reales y el protocolo para probar la sincronización de la Fase 5A.
      `distribution_type: app_store` y `bundle_identifier`, y quitar los cuatro
      scripts de firma por CLI: mezclar ambos modos produce el error
      `No matching profiles found for bundle identifier`.
-4. **TestFlight → grupos**: crear el grupo interno **`Family`** (nombre exacto,
-   el YAML lo usa) y añadir los dos Apple ID de los probadores. Si el grupo no
-   existe, la subida funciona pero Codemagic no puede asignar el build
-   (`Cannot find Beta group with the name 'Family'`).
+4. **TestFlight → probadores internos**: el grupo interno **`Family`** debe
+   existir y los probadores tienen que ser **usuarios del equipo** (App Store
+   Connect → *Users and Access*): aceptan la invitación de Apple, activan doble
+   factor y entran en TestFlight con ese mismo Apple ID. Entonces ven todos los
+   builds procesados, sin enlace ni asignación.
+   ⚠️ **El YAML ya NO usa `beta_groups`**: la API de App Store Connect rechaza
+   asignar builds a grupos internos (`Cannot add internal group to a build`), así
+   que ese paso solo servía para romper el publishing. `beta_groups` solo vale
+   para grupos **externos** (esos sí exigen Beta App Review y envían enlace).
    El build se exporta con `testFlightInternalTestingOnly`, así que **solo**
    sirve para probadores internos: para pruebas externas o App Store hay que
    quitar esa opción de `use-profiles` y configurar la Beta App Information.
