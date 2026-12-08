@@ -234,13 +234,15 @@ workflows:
           # use-profiles aplica los perfiles al proyecto y, además, genera el
           # ExportOptions.plist con el método de exportación y el mapeo
           # bundle-id -> perfil. No hace falta APPLE_TEAM_ID.
-          # testFlightInternalTestingOnly: el build va solo a probadores
-          # internos. Sin esta marca (o con submit_to_testflight) Codemagic
-          # intenta enviarlo a Beta App Review, que exige email de feedback y
-          # datos de revisión.
+          #
+          # SIN testFlightInternalTestingOnly: ese flag marcaba el build como
+          # "solo pruebas internas" en App Store Connect y lo dejaba NO
+          # elegible para envío a la App Store, así que había que probar un
+          # build y generar otro para publicar. No aporta nada al canal
+          # interno: todo build procesado aparece ya a los probadores internos
+          # del equipo sin marcas ni asignaciones.
           xcode-project use-profiles \
             --archive-method app-store \
-            --custom-export-options='{"testFlightInternalTestingOnly": true}' \
             --export-options-plist="$CM_BUILD_DIR/ios/ExportOptions.plist"
           echo "--- ExportOptions generado ---"
           cat "$CM_BUILD_DIR/ios/ExportOptions.plist"
@@ -516,8 +518,10 @@ workflows:
           # use-profiles aplica los perfiles al proyecto y, además, genera el
           # ExportOptions.plist con el método de exportación y el mapeo
           # bundle-id -> perfil. No hace falta APPLE_TEAM_ID.
-          # Sin testFlightInternalTestingOnly: ese flag impide que el build
-          # sirva para App Store.
+          # Sin testFlightInternalTestingOnly, igual que el workflow de
+          # TestFlight: ese flag deja el build NO elegible para la App Store.
+          # La única diferencia entre los dos workflows es el publishing
+          # (aquí además se envía a revisión con release MANUAL).
           xcode-project use-profiles \
             --archive-method app-store \
             --export-options-plist="$CM_BUILD_DIR/ios/ExportOptions.plist"

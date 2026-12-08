@@ -110,9 +110,11 @@ iPhone reales y el protocolo para probar la sincronización de la Fase 5A.
    asignar builds a grupos internos (`Cannot add internal group to a build`), así
    que ese paso solo servía para romper el publishing. `beta_groups` solo vale
    para grupos **externos** (esos sí exigen Beta App Review y envían enlace).
-   El build se exporta con `testFlightInternalTestingOnly`, así que **solo**
-   sirve para probadores internos: para pruebas externas o App Store hay que
-   quitar esa opción de `use-profiles` y configurar la Beta App Information.
+   El build ya **no** se exporta con `testFlightInternalTestingOnly`: ese flag
+   lo dejaba no elegible para la App Store y obligaba a generar un build aparte
+   para publicar. Ahora el mismo build sirve para TestFlight interno y para
+   enviarlo a revisión cuando se decida (para pruebas externas sí hay que
+   configurar la Beta App Information).
 5. Lanzar el build:
 
    ```bash

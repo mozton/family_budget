@@ -47,7 +47,7 @@ Estado del código: **estable y verificado**.
 | Workflow | Nombre visible | Disparo | Qué hace |
 |---|---|---|---|
 | `validate` | Flutter · analyze + tests | push / PR | analyze (gate por contenido) + 84 tests |
-| `ios-testflight` | iOS · TestFlight | tag `v*` o manual | IPA **solo interno** (sin `beta_groups`: los internos no se asignan) |
+| `ios-testflight` | iOS · TestFlight | tag `v*` o manual | IPA + subida para TestFlight interno (sin envío a revisión) |
 | `ios-appstore` | iOS · App Store | tag `appstore-*` o manual | IPA + `submit_to_app_store` (release MANUAL) |
 
 Guardas que ya incluye (cada una evita un fallo real que nos costó un build):
