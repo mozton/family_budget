@@ -14,7 +14,15 @@
 #   3. Grupo de variables `apple_signing` con CERTIFICATE_PRIVATE_KEY y,
 #      opcionalmente, APPLE_TEAM_ID.
 #   4. En App Store Connect: ficha de la app con bundle id `familyBudget.com`.
-#   5. En TestFlight: grupo interno `Family` con los probadores.
+#   5. Probar con TestFlight: los probadores internos deben ser USUARIOS DEL
+#      EQUIPO (App Store Connect → Users and Access) con doble factor; aceptan
+#      la invitación de Apple e inician sesión en TestFlight con ese mismo Apple
+#      ID. No se les "asigna" ningún build.
+#      ⚠️ No se usa `beta_groups` en ningún workflow: la API de App Store
+#      Connect rechaza asignar builds a grupos internos
+#      ("Cannot add internal group to a build"). Los internos ven todos los
+#      builds procesados sin asignación. `beta_groups` solo vale para grupos
+#      EXTERNOS (esos sí exigen Beta App Review y envían enlace por correo).
 #
 # Firma: automática por CLI (`app-store-connect fetch-signing-files --create`).
 # Codemagic crea el certificado de distribución y el perfil de App Store con la
@@ -342,14 +350,20 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        # NO se usa submit_to_testflight: eso envía el build a Beta App Review
-        # (pruebas externas) y exige "Beta App Information" y datos de
-        # revisión. Para probadores internos basta con asignar el build a un
-        # grupo, que es lo que hace beta_groups.
-        # El grupo debe existir con este nombre exacto en
-        # App Store Connect → TestFlight → Internal Testing.
-        beta_groups:
-          - Family
+        # Sube el IPA a App Store Connect. Eso es todo lo que hace falta para
+        # TestFlight interno: los probadores del equipo ven automáticamente
+        # todos los builds procesados.
+        #
+        # Sin `beta_groups` a propósito. Con `beta_groups: [Family]` el paso
+        # fallaba con "Builds cannot be assigned to this internal group.
+        # Cannot add internal group to a build." (grupo interno) y, al fallar
+        # el publishing, el build quedaba en rojo aunque la subida era correcta.
+        #
+        # Sin `submit_to_testflight`: eso manda el build a Beta App Review
+        # (pruebas externas) y exige "Beta App Information" y datos de revisión.
+        #
+        # Si algún día repartes builds fuera del equipo: crea un grupo EXTERNO
+        # en TestFlight y añádelo aquí (los externos sí aceptan builds).
 
 
   ios-appstore:
@@ -621,7 +635,8 @@ workflows:
         submit_to_app_store: true
         release_type: MANUAL
         cancel_previous_submissions: true
-        # Además lo deja disponible para el grupo interno de TestFlight.
-        beta_groups:
-          - Family
+        # Sin `beta_groups`: además de no aportar nada (el build ya llega a
+        # TestFlight solo), asignar el grupo interno `Family` hacía fallar el
+        # publishing con "Cannot add internal group to a build", y con él se
+        # perdía el `submit_to_app_store` de esta misma pasada.
 
