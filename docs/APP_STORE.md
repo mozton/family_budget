@@ -215,7 +215,46 @@ Antes del primer envío, en ASC:
 
 ---
 
-## 6. Cosas que **no** hay que hacer
+## 6. Build atascado en «Procesando»
+
+Lo normal son 5-30 minutos. Si pasa de una hora, no es lentitud: es un build
+atascado, y no se puede cancelar desde la interfaz.
+
+**Descartado el 2026-12-09** (comprobado en *Negocio → Acuerdos*): el Apple
+Developer Program License Agreement, el acuerdo de apps gratuitas, el W-8BEN y
+el Reglamento de Servicios Digitales están **activos**. La cuenta también es
+*Individual* y la membresía está al día. Cuando uno de esos acuerdos queda
+pendiente, los builds se quedan en «Procesando» indefinidamente: es el primer
+sitio donde mirar y aquí ya está limpio.
+
+Orden de comprobación si vuelve a pasar:
+
+1. *Negocio → Acuerdos*: alguna fila sin «Activo» (lo acepta el Titular con 2FA).
+2. *TestFlight → el build*: ¿«Missing Compliance»? Con
+   `ITSAppUsesNonExemptEncryption=false` en `ios/Runner/Info.plist` no debería
+   aparecer; si aparece, se responde ahí y el build arranca.
+3. Correo del Titular: Apple avisa de *Invalid Binary* o de problemas de entrega
+   (asuntos `ITMS-90xxx`). Un binario inválido a veces no se marca en la UI.
+4. `developer.apple.com/system-status`: incidencia en App Store Connect.
+
+**Arreglo**: resubir con un número nuevo — Codemagic usa
+`--build-number="$BUILD_NUMBER"`, así que cada build incrementa solo. Ojo:
+lanzarlo desde `main`, porque el `codemagic.yaml` se lee del commit construido.
+Si el build nuevo también supera las 2 horas, es del lado de Apple: caso a
+Developer Support con el número de build y la hora de subida.
+
+Recuerda que un publishing en rojo **no invalida la subida**: el IPA ya está en
+App Store Connect antes del paso que fallaba.
+
+Mientras se resuelve, se puede probar sin TestFlight:
+
+```bash
+flutter install -d 00008120-00116C9114B8C01E
+```
+
+---
+
+## 7. Cosas que **no** hay que hacer
 
 - No aceptar el diálogo de Xcode *"Update to recommended settings"*: quita
   `ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES`, necesaria con pods Swift (Firebase).
