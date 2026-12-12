@@ -1,4 +1,4 @@
-import 'package:family_budget/features/dreams/dream_screen.dart';
+import 'package:family_budget/features/finance/goals/presentation/screens/goals_screen.dart';
 
 import 'package:family_budget/features/finance/transactions/presentation/screens/home_screen.dart';
 import 'package:family_budget/features/main_navigation/presentation/pages/dashboard_page.dart';
@@ -20,7 +20,7 @@ class _MainNavigationState extends State<MainNavigation> {
   final List<Widget> _screens = [
     const HomeScreen(),
     const DashBoardPage(),
-    const DreamsScreen(),
+    const GoalsScreen(),
     const ProfileScreen(),
   ];
 

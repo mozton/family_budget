@@ -25,6 +25,15 @@ import 'package:family_budget/features/finance/categories/presentation/bloc/cate
 import 'package:family_budget/features/finance/goals/data/datasources/goal_local_datasource_impl.dart';
 import 'package:family_budget/features/finance/goals/data/datasources/goal_remote_datasource_impl.dart';
 import 'package:family_budget/features/finance/goals/data/repository/goal_repository_imp.dart';
+import 'package:family_budget/features/finance/goals/domain/usecases/contribute_to_goal.dart';
+import 'package:family_budget/features/finance/goals/domain/usecases/create_goal.dart';
+import 'package:family_budget/features/finance/goals/domain/usecases/delete_goal.dart';
+import 'package:family_budget/features/finance/goals/domain/usecases/ensure_savings_account.dart';
+import 'package:family_budget/features/finance/goals/domain/usecases/get_goals.dart';
+import 'package:family_budget/features/finance/goals/domain/usecases/update_goal.dart';
+import 'package:family_budget/features/finance/goals/domain/usecases/withdraw_from_goal.dart';
+import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc.dart';
+import 'package:family_budget/features/finance/goals/presentation/bloc/goal_event.dart';
 import 'package:family_budget/features/finance/goals/domain/repositories/goal_repository.dart';
 import 'package:family_budget/features/finance/sync/data/datasources/outbox_local_datasource_impl.dart';
 import 'package:family_budget/features/finance/sync/data/sync_engine.dart';
@@ -206,6 +215,34 @@ class _FinanceProvidersState extends State<FinanceProviders> {
             vaultId: vault.id,
             ownerId: user.uid,
           )..add(LoadAccountsEvent()),
+        ),
+        BlocProvider(
+          create: (_) => GoalBloc(
+            getGoals: GetGoals(_goalRepository),
+            createGoal: CreateGoal(_goalRepository),
+            updateGoal: UpdateGoal(_goalRepository),
+            deleteGoal: DeleteGoal(_goalRepository),
+            contribute: ContributeToGoal(
+              transactions: _transactionRepository,
+              ensureSavingsAccount: EnsureSavingsAccount(
+                accounts: _accountRepository,
+                ownerId: user.uid,
+                vaultId: vault.id,
+              ),
+              ownerId: user.uid,
+              vaultId: vault.id,
+            ),
+            withdraw: WithdrawFromGoal(
+              transactions: _transactionRepository,
+              ensureSavingsAccount: EnsureSavingsAccount(
+                accounts: _accountRepository,
+                ownerId: user.uid,
+                vaultId: vault.id,
+              ),
+              ownerId: user.uid,
+              vaultId: vault.id,
+            ),
+          )..add(const LoadGoalsEvent()),
         ),
         BlocProvider(
           create: (_) => TransactionBloc(
