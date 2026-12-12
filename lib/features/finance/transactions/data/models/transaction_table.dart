@@ -21,4 +21,11 @@ class Transactions extends Table with SyncMetadataColumns {
   TextColumn get fromAccountId => text().nullable()();
   TextColumn get toAccountId => text().nullable()();
   TextColumn get categoryId => text().nullable()();
+
+  /// Meta de ahorro a la que pertenece este movimiento.
+  ///
+  /// Solo lo llevan las transferencias que aportan a una meta o retiran de
+  /// ella: hacia la cuenta de ahorro suman al progreso, desde ella restan. Un
+  /// movimiento normal lo deja en `null`.
+  TextColumn get goalRemoteId => text().nullable()();
 }

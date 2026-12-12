@@ -119,6 +119,21 @@ class $AccountsTable extends Accounts
     requiredDuringInsert: false,
     defaultValue: const Constant(0.0),
   );
+  static const VerificationMeta _isSavingsMeta = const VerificationMeta(
+    'isSavings',
+  );
+  @override
+  late final GeneratedColumn<bool> isSavings = GeneratedColumn<bool>(
+    'is_savings',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_savings" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _isPrivateMeta = const VerificationMeta(
     'isPrivate',
   );
@@ -178,6 +193,7 @@ class $AccountsTable extends Accounts
     colorValue,
     type,
     balance,
+    isSavings,
     isPrivate,
     date,
     ownerId,
@@ -255,6 +271,12 @@ class $AccountsTable extends Accounts
       context.handle(
         _balanceMeta,
         balance.isAcceptableOrUnknown(data['balance']!, _balanceMeta),
+      );
+    }
+    if (data.containsKey('is_savings')) {
+      context.handle(
+        _isSavingsMeta,
+        isSavings.isAcceptableOrUnknown(data['is_savings']!, _isSavingsMeta),
       );
     }
     if (data.containsKey('is_private')) {
@@ -336,6 +358,10 @@ class $AccountsTable extends Accounts
         DriftSqlType.double,
         data['${effectivePrefix}balance'],
       )!,
+      isSavings: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_savings'],
+      )!,
       isPrivate: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_private'],
@@ -377,6 +403,13 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   final int colorValue;
   final int type;
   final double balance;
+
+  /// Cuenta donde aterriza el ahorro de las metas.
+  ///
+  /// Hoy la app limita a **una** cuenta de ahorro por bóveda (lo decide el caso
+  /// de uso, no el esquema), pero la marca admite varias: cuando se abra esa
+  /// posibilidad no hace falta migrar nada.
+  final bool isSavings;
   final bool isPrivate;
   final DateTime date;
   final String ownerId;
@@ -392,6 +425,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     required this.colorValue,
     required this.type,
     required this.balance,
+    required this.isSavings,
     required this.isPrivate,
     required this.date,
     required this.ownerId,
@@ -418,6 +452,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     map['color_value'] = Variable<int>(colorValue);
     map['type'] = Variable<int>(type);
     map['balance'] = Variable<double>(balance);
+    map['is_savings'] = Variable<bool>(isSavings);
     map['is_private'] = Variable<bool>(isPrivate);
     map['date'] = Variable<DateTime>(date);
     map['owner_id'] = Variable<String>(ownerId);
@@ -441,6 +476,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
       colorValue: Value(colorValue),
       type: Value(type),
       balance: Value(balance),
+      isSavings: Value(isSavings),
       isPrivate: Value(isPrivate),
       date: Value(date),
       ownerId: Value(ownerId),
@@ -466,6 +502,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
       colorValue: serializer.fromJson<int>(json['colorValue']),
       type: serializer.fromJson<int>(json['type']),
       balance: serializer.fromJson<double>(json['balance']),
+      isSavings: serializer.fromJson<bool>(json['isSavings']),
       isPrivate: serializer.fromJson<bool>(json['isPrivate']),
       date: serializer.fromJson<DateTime>(json['date']),
       ownerId: serializer.fromJson<String>(json['ownerId']),
@@ -488,6 +525,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
       'colorValue': serializer.toJson<int>(colorValue),
       'type': serializer.toJson<int>(type),
       'balance': serializer.toJson<double>(balance),
+      'isSavings': serializer.toJson<bool>(isSavings),
       'isPrivate': serializer.toJson<bool>(isPrivate),
       'date': serializer.toJson<DateTime>(date),
       'ownerId': serializer.toJson<String>(ownerId),
@@ -506,6 +544,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     int? colorValue,
     int? type,
     double? balance,
+    bool? isSavings,
     bool? isPrivate,
     DateTime? date,
     String? ownerId,
@@ -521,6 +560,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     colorValue: colorValue ?? this.colorValue,
     type: type ?? this.type,
     balance: balance ?? this.balance,
+    isSavings: isSavings ?? this.isSavings,
     isPrivate: isPrivate ?? this.isPrivate,
     date: date ?? this.date,
     ownerId: ownerId ?? this.ownerId,
@@ -544,6 +584,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
           : this.colorValue,
       type: data.type.present ? data.type.value : this.type,
       balance: data.balance.present ? data.balance.value : this.balance,
+      isSavings: data.isSavings.present ? data.isSavings.value : this.isSavings,
       isPrivate: data.isPrivate.present ? data.isPrivate.value : this.isPrivate,
       date: data.date.present ? data.date.value : this.date,
       ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
@@ -564,6 +605,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
           ..write('colorValue: $colorValue, ')
           ..write('type: $type, ')
           ..write('balance: $balance, ')
+          ..write('isSavings: $isSavings, ')
           ..write('isPrivate: $isPrivate, ')
           ..write('date: $date, ')
           ..write('ownerId: $ownerId, ')
@@ -584,6 +626,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     colorValue,
     type,
     balance,
+    isSavings,
     isPrivate,
     date,
     ownerId,
@@ -603,6 +646,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
           other.colorValue == this.colorValue &&
           other.type == this.type &&
           other.balance == this.balance &&
+          other.isSavings == this.isSavings &&
           other.isPrivate == this.isPrivate &&
           other.date == this.date &&
           other.ownerId == this.ownerId &&
@@ -620,6 +664,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
   final Value<int> colorValue;
   final Value<int> type;
   final Value<double> balance;
+  final Value<bool> isSavings;
   final Value<bool> isPrivate;
   final Value<DateTime> date;
   final Value<String> ownerId;
@@ -635,6 +680,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     this.colorValue = const Value.absent(),
     this.type = const Value.absent(),
     this.balance = const Value.absent(),
+    this.isSavings = const Value.absent(),
     this.isPrivate = const Value.absent(),
     this.date = const Value.absent(),
     this.ownerId = const Value.absent(),
@@ -651,6 +697,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     required int colorValue,
     required int type,
     this.balance = const Value.absent(),
+    this.isSavings = const Value.absent(),
     this.isPrivate = const Value.absent(),
     required DateTime date,
     required String ownerId,
@@ -672,6 +719,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     Expression<int>? colorValue,
     Expression<int>? type,
     Expression<double>? balance,
+    Expression<bool>? isSavings,
     Expression<bool>? isPrivate,
     Expression<DateTime>? date,
     Expression<String>? ownerId,
@@ -688,6 +736,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
       if (colorValue != null) 'color_value': colorValue,
       if (type != null) 'type': type,
       if (balance != null) 'balance': balance,
+      if (isSavings != null) 'is_savings': isSavings,
       if (isPrivate != null) 'is_private': isPrivate,
       if (date != null) 'date': date,
       if (ownerId != null) 'owner_id': ownerId,
@@ -706,6 +755,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     Value<int>? colorValue,
     Value<int>? type,
     Value<double>? balance,
+    Value<bool>? isSavings,
     Value<bool>? isPrivate,
     Value<DateTime>? date,
     Value<String>? ownerId,
@@ -722,6 +772,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
       colorValue: colorValue ?? this.colorValue,
       type: type ?? this.type,
       balance: balance ?? this.balance,
+      isSavings: isSavings ?? this.isSavings,
       isPrivate: isPrivate ?? this.isPrivate,
       date: date ?? this.date,
       ownerId: ownerId ?? this.ownerId,
@@ -764,6 +815,9 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     if (balance.present) {
       map['balance'] = Variable<double>(balance.value);
     }
+    if (isSavings.present) {
+      map['is_savings'] = Variable<bool>(isSavings.value);
+    }
     if (isPrivate.present) {
       map['is_private'] = Variable<bool>(isPrivate.value);
     }
@@ -792,6 +846,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
           ..write('colorValue: $colorValue, ')
           ..write('type: $type, ')
           ..write('balance: $balance, ')
+          ..write('isSavings: $isSavings, ')
           ..write('isPrivate: $isPrivate, ')
           ..write('date: $date, ')
           ..write('ownerId: $ownerId, ')
@@ -1827,6 +1882,17 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _goalRemoteIdMeta = const VerificationMeta(
+    'goalRemoteId',
+  );
+  @override
+  late final GeneratedColumn<String> goalRemoteId = GeneratedColumn<String>(
+    'goal_remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     updatedAt,
@@ -1844,6 +1910,7 @@ class $TransactionsTable extends Transactions
     fromAccountId,
     toAccountId,
     categoryId,
+    goalRemoteId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1944,6 +2011,15 @@ class $TransactionsTable extends Transactions
         categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
       );
     }
+    if (data.containsKey('goal_remote_id')) {
+      context.handle(
+        _goalRemoteIdMeta,
+        goalRemoteId.isAcceptableOrUnknown(
+          data['goal_remote_id']!,
+          _goalRemoteIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2017,6 +2093,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}category_id'],
       ),
+      goalRemoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}goal_remote_id'],
+      ),
     );
   }
 
@@ -2049,6 +2129,13 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   final String? fromAccountId;
   final String? toAccountId;
   final String? categoryId;
+
+  /// Meta de ahorro a la que pertenece este movimiento.
+  ///
+  /// Solo lo llevan las transferencias que aportan a una meta o retiran de
+  /// ella: hacia la cuenta de ahorro suman al progreso, desde ella restan. Un
+  /// movimiento normal lo deja en `null`.
+  final String? goalRemoteId;
   const TransactionData({
     required this.updatedAt,
     this.deletedAt,
@@ -2065,6 +2152,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     this.fromAccountId,
     this.toAccountId,
     this.categoryId,
+    this.goalRemoteId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2102,6 +2190,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     if (!nullToAbsent || categoryId != null) {
       map['category_id'] = Variable<String>(categoryId);
     }
+    if (!nullToAbsent || goalRemoteId != null) {
+      map['goal_remote_id'] = Variable<String>(goalRemoteId);
+    }
     return map;
   }
 
@@ -2132,6 +2223,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       categoryId: categoryId == null && nullToAbsent
           ? const Value.absent()
           : Value(categoryId),
+      goalRemoteId: goalRemoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalRemoteId),
     );
   }
 
@@ -2160,6 +2254,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       fromAccountId: serializer.fromJson<String?>(json['fromAccountId']),
       toAccountId: serializer.fromJson<String?>(json['toAccountId']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
+      goalRemoteId: serializer.fromJson<String?>(json['goalRemoteId']),
     );
   }
   @override
@@ -2185,6 +2280,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       'fromAccountId': serializer.toJson<String?>(fromAccountId),
       'toAccountId': serializer.toJson<String?>(toAccountId),
       'categoryId': serializer.toJson<String?>(categoryId),
+      'goalRemoteId': serializer.toJson<String?>(goalRemoteId),
     };
   }
 
@@ -2204,6 +2300,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     Value<String?> fromAccountId = const Value.absent(),
     Value<String?> toAccountId = const Value.absent(),
     Value<String?> categoryId = const Value.absent(),
+    Value<String?> goalRemoteId = const Value.absent(),
   }) => TransactionData(
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -2222,6 +2319,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
         : this.fromAccountId,
     toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    goalRemoteId: goalRemoteId.present ? goalRemoteId.value : this.goalRemoteId,
   );
   TransactionData copyWithCompanion(TransactionsCompanion data) {
     return TransactionData(
@@ -2248,6 +2346,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       categoryId: data.categoryId.present
           ? data.categoryId.value
           : this.categoryId,
+      goalRemoteId: data.goalRemoteId.present
+          ? data.goalRemoteId.value
+          : this.goalRemoteId,
     );
   }
 
@@ -2268,7 +2369,8 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
           ..write('type: $type, ')
           ..write('fromAccountId: $fromAccountId, ')
           ..write('toAccountId: $toAccountId, ')
-          ..write('categoryId: $categoryId')
+          ..write('categoryId: $categoryId, ')
+          ..write('goalRemoteId: $goalRemoteId')
           ..write(')'))
         .toString();
   }
@@ -2290,6 +2392,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     fromAccountId,
     toAccountId,
     categoryId,
+    goalRemoteId,
   );
   @override
   bool operator ==(Object other) =>
@@ -2309,7 +2412,8 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
           other.type == this.type &&
           other.fromAccountId == this.fromAccountId &&
           other.toAccountId == this.toAccountId &&
-          other.categoryId == this.categoryId);
+          other.categoryId == this.categoryId &&
+          other.goalRemoteId == this.goalRemoteId);
 }
 
 class TransactionsCompanion extends UpdateCompanion<TransactionData> {
@@ -2328,6 +2432,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
   final Value<String?> fromAccountId;
   final Value<String?> toAccountId;
   final Value<String?> categoryId;
+  final Value<String?> goalRemoteId;
   const TransactionsCompanion({
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -2344,6 +2449,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     this.fromAccountId = const Value.absent(),
     this.toAccountId = const Value.absent(),
     this.categoryId = const Value.absent(),
+    this.goalRemoteId = const Value.absent(),
   });
   TransactionsCompanion.insert({
     this.updatedAt = const Value.absent(),
@@ -2361,6 +2467,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     this.fromAccountId = const Value.absent(),
     this.toAccountId = const Value.absent(),
     this.categoryId = const Value.absent(),
+    this.goalRemoteId = const Value.absent(),
   }) : note = Value(note),
        date = Value(date),
        ownerId = Value(ownerId),
@@ -2381,6 +2488,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     Expression<String>? fromAccountId,
     Expression<String>? toAccountId,
     Expression<String>? categoryId,
+    Expression<String>? goalRemoteId,
   }) {
     return RawValuesInsertable({
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2398,6 +2506,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
       if (fromAccountId != null) 'from_account_id': fromAccountId,
       if (toAccountId != null) 'to_account_id': toAccountId,
       if (categoryId != null) 'category_id': categoryId,
+      if (goalRemoteId != null) 'goal_remote_id': goalRemoteId,
     });
   }
 
@@ -2417,6 +2526,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     Value<String?>? fromAccountId,
     Value<String?>? toAccountId,
     Value<String?>? categoryId,
+    Value<String?>? goalRemoteId,
   }) {
     return TransactionsCompanion(
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2434,6 +2544,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
       fromAccountId: fromAccountId ?? this.fromAccountId,
       toAccountId: toAccountId ?? this.toAccountId,
       categoryId: categoryId ?? this.categoryId,
+      goalRemoteId: goalRemoteId ?? this.goalRemoteId,
     );
   }
 
@@ -2489,6 +2600,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     if (categoryId.present) {
       map['category_id'] = Variable<String>(categoryId.value);
     }
+    if (goalRemoteId.present) {
+      map['goal_remote_id'] = Variable<String>(goalRemoteId.value);
+    }
     return map;
   }
 
@@ -2509,7 +2623,873 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
           ..write('type: $type, ')
           ..write('fromAccountId: $fromAccountId, ')
           ..write('toAccountId: $toAccountId, ')
-          ..write('categoryId: $categoryId')
+          ..write('categoryId: $categoryId, ')
+          ..write('goalRemoteId: $goalRemoteId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GoalsTable extends Goals with TableInfo<$GoalsTable, GoalData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GoalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SyncStatus, int> syncStatus =
+      GeneratedColumn<int>(
+        'sync_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      ).withConverter<SyncStatus>($GoalsTable.$convertersyncStatus);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetAmountMeta = const VerificationMeta(
+    'targetAmount',
+  );
+  @override
+  late final GeneratedColumn<double> targetAmount = GeneratedColumn<double>(
+    'target_amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetDateMeta = const VerificationMeta(
+    'targetDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> targetDate = GeneratedColumn<DateTime>(
+    'target_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _iconCodePointMeta = const VerificationMeta(
+    'iconCodePoint',
+  );
+  @override
+  late final GeneratedColumn<int> iconCodePoint = GeneratedColumn<int>(
+    'icon_code_point',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _colorValueMeta = const VerificationMeta(
+    'colorValue',
+  );
+  @override
+  late final GeneratedColumn<int> colorValue = GeneratedColumn<int>(
+    'color_value',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isArchivedMeta = const VerificationMeta(
+    'isArchived',
+  );
+  @override
+  late final GeneratedColumn<bool> isArchived = GeneratedColumn<bool>(
+    'is_archived',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_archived" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isPrivateMeta = const VerificationMeta(
+    'isPrivate',
+  );
+  @override
+  late final GeneratedColumn<bool> isPrivate = GeneratedColumn<bool>(
+    'is_private',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_private" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _vaultIdMeta = const VerificationMeta(
+    'vaultId',
+  );
+  @override
+  late final GeneratedColumn<String> vaultId = GeneratedColumn<String>(
+    'vault_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    updatedAt,
+    deletedAt,
+    syncStatus,
+    id,
+    remoteId,
+    name,
+    targetAmount,
+    targetDate,
+    iconCodePoint,
+    colorValue,
+    isArchived,
+    isPrivate,
+    ownerId,
+    vaultId,
+    date,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'goals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GoalData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('target_amount')) {
+      context.handle(
+        _targetAmountMeta,
+        targetAmount.isAcceptableOrUnknown(
+          data['target_amount']!,
+          _targetAmountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_targetAmountMeta);
+    }
+    if (data.containsKey('target_date')) {
+      context.handle(
+        _targetDateMeta,
+        targetDate.isAcceptableOrUnknown(data['target_date']!, _targetDateMeta),
+      );
+    }
+    if (data.containsKey('icon_code_point')) {
+      context.handle(
+        _iconCodePointMeta,
+        iconCodePoint.isAcceptableOrUnknown(
+          data['icon_code_point']!,
+          _iconCodePointMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_iconCodePointMeta);
+    }
+    if (data.containsKey('color_value')) {
+      context.handle(
+        _colorValueMeta,
+        colorValue.isAcceptableOrUnknown(data['color_value']!, _colorValueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_colorValueMeta);
+    }
+    if (data.containsKey('is_archived')) {
+      context.handle(
+        _isArchivedMeta,
+        isArchived.isAcceptableOrUnknown(data['is_archived']!, _isArchivedMeta),
+      );
+    }
+    if (data.containsKey('is_private')) {
+      context.handle(
+        _isPrivateMeta,
+        isPrivate.isAcceptableOrUnknown(data['is_private']!, _isPrivateMeta),
+      );
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('vault_id')) {
+      context.handle(
+        _vaultIdMeta,
+        vaultId.isAcceptableOrUnknown(data['vault_id']!, _vaultIdMeta),
+      );
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GoalData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GoalData(
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      syncStatus: $GoalsTable.$convertersyncStatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}sync_status'],
+        )!,
+      ),
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      targetAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}target_amount'],
+      )!,
+      targetDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}target_date'],
+      ),
+      iconCodePoint: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}icon_code_point'],
+      )!,
+      colorValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color_value'],
+      )!,
+      isArchived: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_archived'],
+      )!,
+      isPrivate: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_private'],
+      )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
+      vaultId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}vault_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+    );
+  }
+
+  @override
+  $GoalsTable createAlias(String alias) {
+    return $GoalsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<SyncStatus, int, int> $convertersyncStatus =
+      const EnumIndexConverter<SyncStatus>(SyncStatus.values);
+}
+
+class GoalData extends DataClass implements Insertable<GoalData> {
+  final int updatedAt;
+
+  /// Fecha del borrado lógico. `null` significa que la fila está viva.
+  final int? deletedAt;
+  final SyncStatus syncStatus;
+  final int id;
+  final String? remoteId;
+  final String name;
+  final double targetAmount;
+  final DateTime? targetDate;
+  final int iconCodePoint;
+  final int colorValue;
+
+  /// La meta se cumplió o se abandonó: deja de pedir aportes, pero el dinero
+  /// sigue donde esté. Archivar nunca mueve saldos.
+  final bool isArchived;
+  final bool isPrivate;
+  final String ownerId;
+  final String vaultId;
+
+  /// Fecha de creación, como en cuentas y categorías.
+  final DateTime date;
+  const GoalData({
+    required this.updatedAt,
+    this.deletedAt,
+    required this.syncStatus,
+    required this.id,
+    this.remoteId,
+    required this.name,
+    required this.targetAmount,
+    this.targetDate,
+    required this.iconCodePoint,
+    required this.colorValue,
+    required this.isArchived,
+    required this.isPrivate,
+    required this.ownerId,
+    required this.vaultId,
+    required this.date,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    {
+      map['sync_status'] = Variable<int>(
+        $GoalsTable.$convertersyncStatus.toSql(syncStatus),
+      );
+    }
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
+    map['name'] = Variable<String>(name);
+    map['target_amount'] = Variable<double>(targetAmount);
+    if (!nullToAbsent || targetDate != null) {
+      map['target_date'] = Variable<DateTime>(targetDate);
+    }
+    map['icon_code_point'] = Variable<int>(iconCodePoint);
+    map['color_value'] = Variable<int>(colorValue);
+    map['is_archived'] = Variable<bool>(isArchived);
+    map['is_private'] = Variable<bool>(isPrivate);
+    map['owner_id'] = Variable<String>(ownerId);
+    map['vault_id'] = Variable<String>(vaultId);
+    map['date'] = Variable<DateTime>(date);
+    return map;
+  }
+
+  GoalsCompanion toCompanion(bool nullToAbsent) {
+    return GoalsCompanion(
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      syncStatus: Value(syncStatus),
+      id: Value(id),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
+      name: Value(name),
+      targetAmount: Value(targetAmount),
+      targetDate: targetDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetDate),
+      iconCodePoint: Value(iconCodePoint),
+      colorValue: Value(colorValue),
+      isArchived: Value(isArchived),
+      isPrivate: Value(isPrivate),
+      ownerId: Value(ownerId),
+      vaultId: Value(vaultId),
+      date: Value(date),
+    );
+  }
+
+  factory GoalData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GoalData(
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      syncStatus: $GoalsTable.$convertersyncStatus.fromJson(
+        serializer.fromJson<int>(json['syncStatus']),
+      ),
+      id: serializer.fromJson<int>(json['id']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
+      name: serializer.fromJson<String>(json['name']),
+      targetAmount: serializer.fromJson<double>(json['targetAmount']),
+      targetDate: serializer.fromJson<DateTime?>(json['targetDate']),
+      iconCodePoint: serializer.fromJson<int>(json['iconCodePoint']),
+      colorValue: serializer.fromJson<int>(json['colorValue']),
+      isArchived: serializer.fromJson<bool>(json['isArchived']),
+      isPrivate: serializer.fromJson<bool>(json['isPrivate']),
+      ownerId: serializer.fromJson<String>(json['ownerId']),
+      vaultId: serializer.fromJson<String>(json['vaultId']),
+      date: serializer.fromJson<DateTime>(json['date']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'syncStatus': serializer.toJson<int>(
+        $GoalsTable.$convertersyncStatus.toJson(syncStatus),
+      ),
+      'id': serializer.toJson<int>(id),
+      'remoteId': serializer.toJson<String?>(remoteId),
+      'name': serializer.toJson<String>(name),
+      'targetAmount': serializer.toJson<double>(targetAmount),
+      'targetDate': serializer.toJson<DateTime?>(targetDate),
+      'iconCodePoint': serializer.toJson<int>(iconCodePoint),
+      'colorValue': serializer.toJson<int>(colorValue),
+      'isArchived': serializer.toJson<bool>(isArchived),
+      'isPrivate': serializer.toJson<bool>(isPrivate),
+      'ownerId': serializer.toJson<String>(ownerId),
+      'vaultId': serializer.toJson<String>(vaultId),
+      'date': serializer.toJson<DateTime>(date),
+    };
+  }
+
+  GoalData copyWith({
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    SyncStatus? syncStatus,
+    int? id,
+    Value<String?> remoteId = const Value.absent(),
+    String? name,
+    double? targetAmount,
+    Value<DateTime?> targetDate = const Value.absent(),
+    int? iconCodePoint,
+    int? colorValue,
+    bool? isArchived,
+    bool? isPrivate,
+    String? ownerId,
+    String? vaultId,
+    DateTime? date,
+  }) => GoalData(
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+    id: id ?? this.id,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    name: name ?? this.name,
+    targetAmount: targetAmount ?? this.targetAmount,
+    targetDate: targetDate.present ? targetDate.value : this.targetDate,
+    iconCodePoint: iconCodePoint ?? this.iconCodePoint,
+    colorValue: colorValue ?? this.colorValue,
+    isArchived: isArchived ?? this.isArchived,
+    isPrivate: isPrivate ?? this.isPrivate,
+    ownerId: ownerId ?? this.ownerId,
+    vaultId: vaultId ?? this.vaultId,
+    date: date ?? this.date,
+  );
+  GoalData copyWithCompanion(GoalsCompanion data) {
+    return GoalData(
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      id: data.id.present ? data.id.value : this.id,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      name: data.name.present ? data.name.value : this.name,
+      targetAmount: data.targetAmount.present
+          ? data.targetAmount.value
+          : this.targetAmount,
+      targetDate: data.targetDate.present
+          ? data.targetDate.value
+          : this.targetDate,
+      iconCodePoint: data.iconCodePoint.present
+          ? data.iconCodePoint.value
+          : this.iconCodePoint,
+      colorValue: data.colorValue.present
+          ? data.colorValue.value
+          : this.colorValue,
+      isArchived: data.isArchived.present
+          ? data.isArchived.value
+          : this.isArchived,
+      isPrivate: data.isPrivate.present ? data.isPrivate.value : this.isPrivate,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      vaultId: data.vaultId.present ? data.vaultId.value : this.vaultId,
+      date: data.date.present ? data.date.value : this.date,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoalData(')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('id: $id, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('targetAmount: $targetAmount, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('iconCodePoint: $iconCodePoint, ')
+          ..write('colorValue: $colorValue, ')
+          ..write('isArchived: $isArchived, ')
+          ..write('isPrivate: $isPrivate, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('vaultId: $vaultId, ')
+          ..write('date: $date')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    updatedAt,
+    deletedAt,
+    syncStatus,
+    id,
+    remoteId,
+    name,
+    targetAmount,
+    targetDate,
+    iconCodePoint,
+    colorValue,
+    isArchived,
+    isPrivate,
+    ownerId,
+    vaultId,
+    date,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GoalData &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.syncStatus == this.syncStatus &&
+          other.id == this.id &&
+          other.remoteId == this.remoteId &&
+          other.name == this.name &&
+          other.targetAmount == this.targetAmount &&
+          other.targetDate == this.targetDate &&
+          other.iconCodePoint == this.iconCodePoint &&
+          other.colorValue == this.colorValue &&
+          other.isArchived == this.isArchived &&
+          other.isPrivate == this.isPrivate &&
+          other.ownerId == this.ownerId &&
+          other.vaultId == this.vaultId &&
+          other.date == this.date);
+}
+
+class GoalsCompanion extends UpdateCompanion<GoalData> {
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<SyncStatus> syncStatus;
+  final Value<int> id;
+  final Value<String?> remoteId;
+  final Value<String> name;
+  final Value<double> targetAmount;
+  final Value<DateTime?> targetDate;
+  final Value<int> iconCodePoint;
+  final Value<int> colorValue;
+  final Value<bool> isArchived;
+  final Value<bool> isPrivate;
+  final Value<String> ownerId;
+  final Value<String> vaultId;
+  final Value<DateTime> date;
+  const GoalsCompanion({
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.id = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.targetAmount = const Value.absent(),
+    this.targetDate = const Value.absent(),
+    this.iconCodePoint = const Value.absent(),
+    this.colorValue = const Value.absent(),
+    this.isArchived = const Value.absent(),
+    this.isPrivate = const Value.absent(),
+    this.ownerId = const Value.absent(),
+    this.vaultId = const Value.absent(),
+    this.date = const Value.absent(),
+  });
+  GoalsCompanion.insert({
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.id = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    required String name,
+    required double targetAmount,
+    this.targetDate = const Value.absent(),
+    required int iconCodePoint,
+    required int colorValue,
+    this.isArchived = const Value.absent(),
+    this.isPrivate = const Value.absent(),
+    required String ownerId,
+    this.vaultId = const Value.absent(),
+    required DateTime date,
+  }) : name = Value(name),
+       targetAmount = Value(targetAmount),
+       iconCodePoint = Value(iconCodePoint),
+       colorValue = Value(colorValue),
+       ownerId = Value(ownerId),
+       date = Value(date);
+  static Insertable<GoalData> custom({
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? syncStatus,
+    Expression<int>? id,
+    Expression<String>? remoteId,
+    Expression<String>? name,
+    Expression<double>? targetAmount,
+    Expression<DateTime>? targetDate,
+    Expression<int>? iconCodePoint,
+    Expression<int>? colorValue,
+    Expression<bool>? isArchived,
+    Expression<bool>? isPrivate,
+    Expression<String>? ownerId,
+    Expression<String>? vaultId,
+    Expression<DateTime>? date,
+  }) {
+    return RawValuesInsertable({
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (id != null) 'id': id,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (name != null) 'name': name,
+      if (targetAmount != null) 'target_amount': targetAmount,
+      if (targetDate != null) 'target_date': targetDate,
+      if (iconCodePoint != null) 'icon_code_point': iconCodePoint,
+      if (colorValue != null) 'color_value': colorValue,
+      if (isArchived != null) 'is_archived': isArchived,
+      if (isPrivate != null) 'is_private': isPrivate,
+      if (ownerId != null) 'owner_id': ownerId,
+      if (vaultId != null) 'vault_id': vaultId,
+      if (date != null) 'date': date,
+    });
+  }
+
+  GoalsCompanion copyWith({
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<SyncStatus>? syncStatus,
+    Value<int>? id,
+    Value<String?>? remoteId,
+    Value<String>? name,
+    Value<double>? targetAmount,
+    Value<DateTime?>? targetDate,
+    Value<int>? iconCodePoint,
+    Value<int>? colorValue,
+    Value<bool>? isArchived,
+    Value<bool>? isPrivate,
+    Value<String>? ownerId,
+    Value<String>? vaultId,
+    Value<DateTime>? date,
+  }) {
+    return GoalsCompanion(
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      id: id ?? this.id,
+      remoteId: remoteId ?? this.remoteId,
+      name: name ?? this.name,
+      targetAmount: targetAmount ?? this.targetAmount,
+      targetDate: targetDate ?? this.targetDate,
+      iconCodePoint: iconCodePoint ?? this.iconCodePoint,
+      colorValue: colorValue ?? this.colorValue,
+      isArchived: isArchived ?? this.isArchived,
+      isPrivate: isPrivate ?? this.isPrivate,
+      ownerId: ownerId ?? this.ownerId,
+      vaultId: vaultId ?? this.vaultId,
+      date: date ?? this.date,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<int>(
+        $GoalsTable.$convertersyncStatus.toSql(syncStatus.value),
+      );
+    }
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (targetAmount.present) {
+      map['target_amount'] = Variable<double>(targetAmount.value);
+    }
+    if (targetDate.present) {
+      map['target_date'] = Variable<DateTime>(targetDate.value);
+    }
+    if (iconCodePoint.present) {
+      map['icon_code_point'] = Variable<int>(iconCodePoint.value);
+    }
+    if (colorValue.present) {
+      map['color_value'] = Variable<int>(colorValue.value);
+    }
+    if (isArchived.present) {
+      map['is_archived'] = Variable<bool>(isArchived.value);
+    }
+    if (isPrivate.present) {
+      map['is_private'] = Variable<bool>(isPrivate.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (vaultId.present) {
+      map['vault_id'] = Variable<String>(vaultId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoalsCompanion(')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('id: $id, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('targetAmount: $targetAmount, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('iconCodePoint: $iconCodePoint, ')
+          ..write('colorValue: $colorValue, ')
+          ..write('isArchived: $isArchived, ')
+          ..write('isPrivate: $isPrivate, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('vaultId: $vaultId, ')
+          ..write('date: $date')
           ..write(')'))
         .toString();
   }
@@ -3151,6 +4131,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
+  late final $GoalsTable goals = $GoalsTable(this);
   late final $OutboxEntriesTable outboxEntries = $OutboxEntriesTable(this);
   late final Index outboxEntityUnique = Index(
     'outbox_entity_unique',
@@ -3164,6 +4145,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     accounts,
     categories,
     transactions,
+    goals,
     outboxEntries,
     outboxEntityUnique,
   ];
@@ -3181,6 +4163,7 @@ typedef $$AccountsTableCreateCompanionBuilder =
       required int colorValue,
       required int type,
       Value<double> balance,
+      Value<bool> isSavings,
       Value<bool> isPrivate,
       required DateTime date,
       required String ownerId,
@@ -3198,6 +4181,7 @@ typedef $$AccountsTableUpdateCompanionBuilder =
       Value<int> colorValue,
       Value<int> type,
       Value<double> balance,
+      Value<bool> isSavings,
       Value<bool> isPrivate,
       Value<DateTime> date,
       Value<String> ownerId,
@@ -3261,6 +4245,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<double> get balance => $composableBuilder(
     column: $table.balance,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSavings => $composableBuilder(
+    column: $table.isSavings,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3344,6 +4333,11 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isSavings => $composableBuilder(
+    column: $table.isSavings,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isPrivate => $composableBuilder(
     column: $table.isPrivate,
     builder: (column) => ColumnOrderings(column),
@@ -3411,6 +4405,9 @@ class $$AccountsTableAnnotationComposer
   GeneratedColumn<double> get balance =>
       $composableBuilder(column: $table.balance, builder: (column) => column);
 
+  GeneratedColumn<bool> get isSavings =>
+      $composableBuilder(column: $table.isSavings, builder: (column) => column);
+
   GeneratedColumn<bool> get isPrivate =>
       $composableBuilder(column: $table.isPrivate, builder: (column) => column);
 
@@ -3465,6 +4462,7 @@ class $$AccountsTableTableManager
                 Value<int> colorValue = const Value.absent(),
                 Value<int> type = const Value.absent(),
                 Value<double> balance = const Value.absent(),
+                Value<bool> isSavings = const Value.absent(),
                 Value<bool> isPrivate = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<String> ownerId = const Value.absent(),
@@ -3480,6 +4478,7 @@ class $$AccountsTableTableManager
                 colorValue: colorValue,
                 type: type,
                 balance: balance,
+                isSavings: isSavings,
                 isPrivate: isPrivate,
                 date: date,
                 ownerId: ownerId,
@@ -3497,6 +4496,7 @@ class $$AccountsTableTableManager
                 required int colorValue,
                 required int type,
                 Value<double> balance = const Value.absent(),
+                Value<bool> isSavings = const Value.absent(),
                 Value<bool> isPrivate = const Value.absent(),
                 required DateTime date,
                 required String ownerId,
@@ -3512,6 +4512,7 @@ class $$AccountsTableTableManager
                 colorValue: colorValue,
                 type: type,
                 balance: balance,
+                isSavings: isSavings,
                 isPrivate: isPrivate,
                 date: date,
                 ownerId: ownerId,
@@ -3952,6 +4953,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<String?> fromAccountId,
       Value<String?> toAccountId,
       Value<String?> categoryId,
+      Value<String?> goalRemoteId,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
     TransactionsCompanion Function({
@@ -3970,6 +4972,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String?> fromAccountId,
       Value<String?> toAccountId,
       Value<String?> categoryId,
+      Value<String?> goalRemoteId,
     });
 
 class $$TransactionsTableFilterComposer
@@ -4057,6 +5060,11 @@ class $$TransactionsTableFilterComposer
     column: $table.categoryId,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get goalRemoteId => $composableBuilder(
+    column: $table.goalRemoteId,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$TransactionsTableOrderingComposer
@@ -4142,6 +5150,11 @@ class $$TransactionsTableOrderingComposer
     column: $table.categoryId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get goalRemoteId => $composableBuilder(
+    column: $table.goalRemoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TransactionsTableAnnotationComposer
@@ -4206,6 +5219,11 @@ class $$TransactionsTableAnnotationComposer
     column: $table.categoryId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get goalRemoteId => $composableBuilder(
+    column: $table.goalRemoteId,
+    builder: (column) => column,
+  );
 }
 
 class $$TransactionsTableTableManager
@@ -4254,6 +5272,7 @@ class $$TransactionsTableTableManager
                 Value<String?> fromAccountId = const Value.absent(),
                 Value<String?> toAccountId = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
+                Value<String?> goalRemoteId = const Value.absent(),
               }) => TransactionsCompanion(
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -4270,6 +5289,7 @@ class $$TransactionsTableTableManager
                 fromAccountId: fromAccountId,
                 toAccountId: toAccountId,
                 categoryId: categoryId,
+                goalRemoteId: goalRemoteId,
               ),
           createCompanionCallback:
               ({
@@ -4288,6 +5308,7 @@ class $$TransactionsTableTableManager
                 Value<String?> fromAccountId = const Value.absent(),
                 Value<String?> toAccountId = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
+                Value<String?> goalRemoteId = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -4304,6 +5325,7 @@ class $$TransactionsTableTableManager
                 fromAccountId: fromAccountId,
                 toAccountId: toAccountId,
                 categoryId: categoryId,
+                goalRemoteId: goalRemoteId,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -4328,6 +5350,397 @@ typedef $$TransactionsTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $TransactionsTable, TransactionData>,
       ),
       TransactionData,
+      PrefetchHooks Function()
+    >;
+typedef $$GoalsTableCreateCompanionBuilder =
+    GoalsCompanion Function({
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<SyncStatus> syncStatus,
+      Value<int> id,
+      Value<String?> remoteId,
+      required String name,
+      required double targetAmount,
+      Value<DateTime?> targetDate,
+      required int iconCodePoint,
+      required int colorValue,
+      Value<bool> isArchived,
+      Value<bool> isPrivate,
+      required String ownerId,
+      Value<String> vaultId,
+      required DateTime date,
+    });
+typedef $$GoalsTableUpdateCompanionBuilder =
+    GoalsCompanion Function({
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<SyncStatus> syncStatus,
+      Value<int> id,
+      Value<String?> remoteId,
+      Value<String> name,
+      Value<double> targetAmount,
+      Value<DateTime?> targetDate,
+      Value<int> iconCodePoint,
+      Value<int> colorValue,
+      Value<bool> isArchived,
+      Value<bool> isPrivate,
+      Value<String> ownerId,
+      Value<String> vaultId,
+      Value<DateTime> date,
+    });
+
+class $$GoalsTableFilterComposer extends Composer<_$AppDatabase, $GoalsTable> {
+  $$GoalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SyncStatus, SyncStatus, int> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get targetAmount => $composableBuilder(
+    column: $table.targetAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get iconCodePoint => $composableBuilder(
+    column: $table.iconCodePoint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isArchived => $composableBuilder(
+    column: $table.isArchived,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPrivate => $composableBuilder(
+    column: $table.isPrivate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get vaultId => $composableBuilder(
+    column: $table.vaultId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GoalsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GoalsTable> {
+  $$GoalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get targetAmount => $composableBuilder(
+    column: $table.targetAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get iconCodePoint => $composableBuilder(
+    column: $table.iconCodePoint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isArchived => $composableBuilder(
+    column: $table.isArchived,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isPrivate => $composableBuilder(
+    column: $table.isPrivate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get vaultId => $composableBuilder(
+    column: $table.vaultId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GoalsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GoalsTable> {
+  $$GoalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SyncStatus, int> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get targetAmount => $composableBuilder(
+    column: $table.targetAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get iconCodePoint => $composableBuilder(
+    column: $table.iconCodePoint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get colorValue => $composableBuilder(
+    column: $table.colorValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isArchived => $composableBuilder(
+    column: $table.isArchived,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isPrivate =>
+      $composableBuilder(column: $table.isPrivate, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get vaultId =>
+      $composableBuilder(column: $table.vaultId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+}
+
+class $$GoalsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GoalsTable,
+          GoalData,
+          $$GoalsTableFilterComposer,
+          $$GoalsTableOrderingComposer,
+          $$GoalsTableAnnotationComposer,
+          $$GoalsTableCreateCompanionBuilder,
+          $$GoalsTableUpdateCompanionBuilder,
+          (GoalData, BaseReferences<_$AppDatabase, $GoalsTable, GoalData>),
+          GoalData,
+          PrefetchHooks Function()
+        > {
+  $$GoalsTableTableManager(_$AppDatabase db, $GoalsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GoalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GoalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GoalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
+                Value<int> id = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double> targetAmount = const Value.absent(),
+                Value<DateTime?> targetDate = const Value.absent(),
+                Value<int> iconCodePoint = const Value.absent(),
+                Value<int> colorValue = const Value.absent(),
+                Value<bool> isArchived = const Value.absent(),
+                Value<bool> isPrivate = const Value.absent(),
+                Value<String> ownerId = const Value.absent(),
+                Value<String> vaultId = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+              }) => GoalsCompanion(
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
+                id: id,
+                remoteId: remoteId,
+                name: name,
+                targetAmount: targetAmount,
+                targetDate: targetDate,
+                iconCodePoint: iconCodePoint,
+                colorValue: colorValue,
+                isArchived: isArchived,
+                isPrivate: isPrivate,
+                ownerId: ownerId,
+                vaultId: vaultId,
+                date: date,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
+                Value<int> id = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                required String name,
+                required double targetAmount,
+                Value<DateTime?> targetDate = const Value.absent(),
+                required int iconCodePoint,
+                required int colorValue,
+                Value<bool> isArchived = const Value.absent(),
+                Value<bool> isPrivate = const Value.absent(),
+                required String ownerId,
+                Value<String> vaultId = const Value.absent(),
+                required DateTime date,
+              }) => GoalsCompanion.insert(
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
+                id: id,
+                remoteId: remoteId,
+                name: name,
+                targetAmount: targetAmount,
+                targetDate: targetDate,
+                iconCodePoint: iconCodePoint,
+                colorValue: colorValue,
+                isArchived: isArchived,
+                isPrivate: isPrivate,
+                ownerId: ownerId,
+                vaultId: vaultId,
+                date: date,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GoalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GoalsTable,
+      GoalData,
+      $$GoalsTableFilterComposer,
+      $$GoalsTableOrderingComposer,
+      $$GoalsTableAnnotationComposer,
+      $$GoalsTableCreateCompanionBuilder,
+      $$GoalsTableUpdateCompanionBuilder,
+      (GoalData, BaseReferences<_$AppDatabase, $GoalsTable, GoalData>),
+      GoalData,
       PrefetchHooks Function()
     >;
 typedef $$OutboxEntriesTableCreateCompanionBuilder =
@@ -4640,6 +6053,8 @@ class $AppDatabaseManager {
       $$CategoriesTableTableManager(_db, _db.categories);
   $$TransactionsTableTableManager get transactions =>
       $$TransactionsTableTableManager(_db, _db.transactions);
+  $$GoalsTableTableManager get goals =>
+      $$GoalsTableTableManager(_db, _db.goals);
   $$OutboxEntriesTableTableManager get outboxEntries =>
       $$OutboxEntriesTableTableManager(_db, _db.outboxEntries);
 }

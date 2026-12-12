@@ -7,12 +7,15 @@ import 'package:path/path.dart' as p;
 import 'package:family_budget/core/database/sync_columns.dart';
 import 'package:family_budget/features/finance/accounts/data/models/account_table.dart';
 import 'package:family_budget/features/finance/categories/data/models/category_table.dart';
+import 'package:family_budget/features/finance/goals/data/models/goal_table.dart';
 import 'package:family_budget/features/finance/sync/data/models/outbox_table.dart';
 import 'package:family_budget/features/finance/transactions/data/models/transaction_table.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [Accounts, Categories, Transactions, OutboxEntries])
+@DriftDatabase(
+  tables: [Accounts, Categories, Transactions, Goals, OutboxEntries],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
@@ -20,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   /// Borra la caché financiera local, incluida la cola de salida.
   ///
@@ -33,6 +36,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(transactions).go();
       await delete(accounts).go();
       await delete(categories).go();
+      await delete(goals).go();
     });
   }
 
@@ -67,6 +71,14 @@ class AppDatabase extends _$AppDatabase {
                     c.deletedAt.isNotNull() &
                     c.deletedAt.isSmallerThanValue(cutoff) &
                     c.syncStatus.equalsValue(SyncStatus.synced),
+              ))
+              .go();
+      purged +=
+          await (delete(goals)..where(
+                (g) =>
+                    g.deletedAt.isNotNull() &
+                    g.deletedAt.isSmallerThanValue(cutoff) &
+                    g.syncStatus.equalsValue(SyncStatus.synced),
               ))
               .go();
     });
@@ -108,6 +120,22 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(outboxEntries);
 
         await _backfillSyncMetadata();
+      }
+
+      if (from < 5) {
+        // Metas de ahorro: la tabla nueva y las dos columnas que las conectan
+        // con el dinero real (qué cuenta es de ahorro y qué movimiento es un
+        // aporte). Las filas existentes quedan con los valores por defecto:
+        // ninguna cuenta era de ahorro y ningún movimiento estaba etiquetado.
+        await migrator.createTable(goals);
+        await migrator.addColumn(accounts, accounts.isSavings);
+
+        // En una instalación v1 la tabla transactions se crea arriba con el
+        // esquema actual, que ya incluye goal_remote_id: añadirla otra vez
+        // sería "duplicate column name".
+        if (from >= 2) {
+          await migrator.addColumn(transactions, transactions.goalRemoteId);
+        }
       }
     },
   );
