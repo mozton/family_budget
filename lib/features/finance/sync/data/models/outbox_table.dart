@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
 /// Colecciones remotas que participan en la cola de sincronización.
-enum OutboxEntityType { account, category, transaction }
+enum OutboxEntityType { account, category, transaction, goal }
 
 /// Intención que se publicará en Firestore para una fila.
 ///

@@ -85,6 +85,23 @@ service cloud.firestore {
       match /categories/{categoryId} {
         allow read, write: if isMember(vaultId);
       }
+
+      // Metas de ahorro. Una meta privada solo la ve quien la creó; el resto de
+      // la bóveda no debe saber ni que existe.
+      match /goals/{goalId} {
+        allow read: if isMember(vaultId)
+          && (resource.data.isPrivate == false
+            || resource.data.ownerId == request.auth.uid);
+        allow create: if isMember(vaultId)
+          && request.resource.data.ownerId == request.auth.uid;
+        allow update: if isMember(vaultId)
+          && (resource.data.isPrivate == false
+            || resource.data.ownerId == request.auth.uid)
+          && request.resource.data.ownerId == resource.data.ownerId;
+        allow delete: if isMember(vaultId)
+          && (resource.data.isPrivate == false
+            || resource.data.ownerId == request.auth.uid);
+      }
       match /transactions/{transactionId} {
         allow read: if isMember(vaultId)
           && (resource.data.isPrivate == false

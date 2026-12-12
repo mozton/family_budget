@@ -22,6 +22,10 @@ import 'package:family_budget/features/finance/categories/domain/usercases/updat
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
+import 'package:family_budget/features/finance/goals/data/datasources/goal_local_datasource_impl.dart';
+import 'package:family_budget/features/finance/goals/data/datasources/goal_remote_datasource_impl.dart';
+import 'package:family_budget/features/finance/goals/data/repository/goal_repository_imp.dart';
+import 'package:family_budget/features/finance/goals/domain/repositories/goal_repository.dart';
 import 'package:family_budget/features/finance/sync/data/datasources/outbox_local_datasource_impl.dart';
 import 'package:family_budget/features/finance/sync/data/sync_engine.dart';
 import 'package:family_budget/features/finance/sync/data/sync_targets.dart';
@@ -73,6 +77,7 @@ class _FinanceProvidersState extends State<FinanceProviders> {
   late final CategoryRepositoryImpl _categoryRepository;
   late final AccountRepositoryImpl _accountRepository;
   late final TransactionRepositoryImpl _transactionRepository;
+  late final GoalRepositoryImpl _goalRepository;
 
   VaultEntity get vault => widget.vault;
   AppUser get user => widget.user;
@@ -122,6 +127,17 @@ class _FinanceProvidersState extends State<FinanceProviders> {
       ownerId: user.uid,
     );
 
+    final goalLocal = GoalLocalDataSourceImpl(
+      database: database,
+      vaultId: vault.id,
+      outbox: outbox,
+    );
+    final goalRemote = GoalRemoteDatasourceImpl(
+      firestore: _firestore,
+      vaultId: vault.id,
+      fallbackOwnerId: user.uid,
+    );
+
     _syncEngine = SyncEngine(
       database: database,
       outbox: outbox,
@@ -132,6 +148,7 @@ class _FinanceProvidersState extends State<FinanceProviders> {
           local: transactionLocal,
           remote: transactionRemote,
         ),
+        GoalSyncTarget(local: goalLocal, remote: goalRemote),
       ],
     );
 
@@ -154,6 +171,13 @@ class _FinanceProvidersState extends State<FinanceProviders> {
       remoteDataSource: transactionRemote,
       vaultId: vault.id,
       ownerId: user.uid,
+      syncEngine: _syncEngine,
+    );
+
+    _goalRepository = GoalRepositoryImpl(
+      goalLocalDataSource: goalLocal,
+      goalRemoteDatasource: goalRemote,
+      vaultId: vault.id,
       syncEngine: _syncEngine,
     );
   }
@@ -198,23 +222,26 @@ class _FinanceProvidersState extends State<FinanceProviders> {
       ],
       child: RepositoryProvider<SyncEngine>.value(
         value: _syncEngine,
-        child: FinanceSyncLifecycle(
-          engine: _syncEngine,
-          child: FinanceRealtimeSync(
-            firestore: _firestore,
-            vaultId: vault.id,
-            userId: user.uid,
-            syncEngine: _syncEngine,
-            child: Navigator(
-              onGenerateRoute: (settings) {
-                if (settings.name == Navigator.defaultRouteName) {
-                  return MaterialPageRoute<void>(
-                    settings: settings,
-                    builder: (_) => widget.child,
-                  );
-                }
-                return generateFinanceRoute(settings);
-              },
+        child: RepositoryProvider<GoalRepository>.value(
+          value: _goalRepository,
+          child: FinanceSyncLifecycle(
+            engine: _syncEngine,
+            child: FinanceRealtimeSync(
+              firestore: _firestore,
+              vaultId: vault.id,
+              userId: user.uid,
+              syncEngine: _syncEngine,
+              child: Navigator(
+                onGenerateRoute: (settings) {
+                  if (settings.name == Navigator.defaultRouteName) {
+                    return MaterialPageRoute<void>(
+                      settings: settings,
+                      builder: (_) => widget.child,
+                    );
+                  }
+                  return generateFinanceRoute(settings);
+                },
+              ),
             ),
           ),
         ),

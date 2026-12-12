@@ -46,3 +46,7 @@ extension CategoryDataSync on CategoryData {
 extension TransactionDataSync on TransactionData {
   SyncMeta get syncMeta => _readSyncMeta(updatedAt, deletedAt, syncStatus);
 }
+
+extension GoalDataSync on GoalData {
+  SyncMeta get syncMeta => _readSyncMeta(updatedAt, deletedAt, syncStatus);
+}
