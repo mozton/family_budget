@@ -13,6 +13,10 @@ abstract class TransactionEntity {
   final String ownerId;
   final String? vaultId;
 
+  /// Meta de ahorro a la que pertenece este movimiento, si aporta a una meta o
+  /// retira de ella. `null` en los movimientos normales.
+  final String? goalRemoteId;
+
   /// Última modificación conocida (UTC).
   final DateTime? updatedAt;
 
@@ -30,6 +34,7 @@ abstract class TransactionEntity {
     required this.isPrivate,
     required this.ownerId,
     this.vaultId,
+    this.goalRemoteId,
     this.updatedAt,
     this.deletedAt,
   });
@@ -48,6 +53,7 @@ abstract class TransactionEntity {
 
     final String? ownerId,
     final String? vaultId,
+    final String? goalRemoteId,
     final DateTime? updatedAt,
     final DateTime? deletedAt,
   });

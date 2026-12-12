@@ -10,6 +10,9 @@ class AccountEntity {
   final Color color;
   final AccountType type;
   final double balance;
+
+  /// Cuenta donde aterriza el ahorro de las metas.
+  final bool isSavings;
   final bool isPrivate;
   final String ownerId;
   final String? vaultId;
@@ -29,6 +32,7 @@ class AccountEntity {
     required this.color,
     required this.type,
     required this.balance,
+    this.isSavings = false,
     required this.isPrivate,
     required this.ownerId,
     this.vaultId,

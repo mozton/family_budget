@@ -17,6 +17,8 @@ extension TransactionFirebaseMapper on TransactionEntity {
       'note': note,
       'date': date.toIso8601String(),
       'isPrivate': isPrivate,
+      // Solo lo llevan los aportes y retiros de una meta de ahorro.
+      'goalId': goalRemoteId,
       'updatedAt': serializeRemoteDate(updatedAt ?? DateTime.now().toUtc()),
       'deletedAt': serializeRemoteDate(deletedAt),
     };
@@ -60,6 +62,7 @@ extension TransactionFirebaseMapper on TransactionEntity {
     final vaultId = map['vaultId'] as String?;
     final updatedAt = parseRemoteDate(map['updatedAt']);
     final deletedAt = parseRemoteDate(map['deletedAt']);
+    final goalRemoteId = map['goalId'] as String?;
 
     switch (map['type'] as String?) {
       case 'expense':
@@ -74,6 +77,7 @@ extension TransactionFirebaseMapper on TransactionEntity {
           vaultId: vaultId,
           updatedAt: updatedAt,
           deletedAt: deletedAt,
+          goalRemoteId: goalRemoteId,
           accountId: map['fromAccountId'] as String? ?? '',
           categoryId: map['categoryId'] as String? ?? '',
         );
@@ -89,6 +93,7 @@ extension TransactionFirebaseMapper on TransactionEntity {
           vaultId: vaultId,
           updatedAt: updatedAt,
           deletedAt: deletedAt,
+          goalRemoteId: goalRemoteId,
           accountId: map['toAccountId'] as String? ?? '',
           categoryId: map['categoryId'] as String? ?? '',
         );
@@ -104,6 +109,7 @@ extension TransactionFirebaseMapper on TransactionEntity {
           vaultId: vaultId,
           updatedAt: updatedAt,
           deletedAt: deletedAt,
+          goalRemoteId: goalRemoteId,
           fromAccountId: map['fromAccountId'] as String? ?? '',
           toAccountId: map['toAccountId'] as String? ?? '',
         );
