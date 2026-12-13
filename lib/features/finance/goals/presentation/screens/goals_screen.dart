@@ -26,99 +26,103 @@ class GoalsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _background,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(context),
-        backgroundColor: _purple,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: Text(
-          'Nueva meta',
-          style: GoogleFonts.quicksand(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ),
+
       body: SafeArea(
-        // Borrar o editar un aporte desde Movimientos cambia el progreso: al
-        // detectar la mutación se recargan las metas (sin spinner, la lista ya
-        // está en pantalla).
         child: BlocListener<TransactionBloc, TransactionState>(
           listenWhen: (previous, current) =>
               previous.mutationCount != current.mutationCount,
           listener: (context, _) {
-            context.read<GoalBloc>().add(
-              const LoadGoalsEvent(silent: true),
-            );
+            context.read<GoalBloc>().add(const LoadGoalsEvent(silent: true));
           },
           child: BlocConsumer<GoalBloc, GoalState>(
-          listenWhen: (previous, current) =>
-              previous.errorMessage != current.errorMessage ||
-              previous.infoMessage != current.infoMessage,
-          listener: (context, state) {
-            final error = state.errorMessage;
-            final info = state.infoMessage;
-            if (error == null && info == null) {
-              return;
-            }
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(error ?? info!),
-                  backgroundColor: error != null
-                      ? const Color(0xFFEF4444)
-                      : const Color(0xFF10B981),
-                ),
-              );
-            if (error != null) {
-              context.read<GoalBloc>().add(const GoalErrorClearedEvent());
-            }
-          },
-          builder: (context, state) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Nuestros Sueños',
-                        style: GoogleFonts.quicksand(
-                          fontSize: 30,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF1F2937),
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'El ahorro sale de tus cuentas y vive en "Ahorros": '
-                        'así no se gasta por error.',
-                        style: GoogleFonts.quicksand(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey[500],
-                          height: 1.35,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      _TotalCard(
-                        saved: state.totalSaved,
-                        target: state.totalTarget,
-                        goals: state.active.length,
-                      ),
-                    ],
+            listenWhen: (previous, current) =>
+                previous.errorMessage != current.errorMessage ||
+                previous.infoMessage != current.infoMessage,
+            listener: (context, state) {
+              final error = state.errorMessage;
+              final info = state.infoMessage;
+              if (error == null && info == null) {
+                return;
+              }
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(error ?? info!),
+                    backgroundColor: error != null
+                        ? const Color(0xFFEF4444)
+                        : const Color(0xFF10B981),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Expanded(child: _buildBody(context, state)),
-              ],
-            );
-          },
-        ),
+                );
+              if (error != null) {
+                context.read<GoalBloc>().add(const GoalErrorClearedEvent());
+              }
+            },
+            builder: (context, state) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Nuestros Sueños',
+                              style: GoogleFonts.quicksand(
+                                fontSize: 25,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF1F2937),
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            Container(
+                              height:
+                                  MediaQuery.of(context).size.height * 0.040,
+                              decoration: BoxDecoration(
+                                color: _purple,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: TextButton(
+                                onPressed: () => _openForm(context),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.add, color: Colors.white),
+                                    Text(
+                                      'Nueva meta',
+                                      style: GoogleFonts.quicksand(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+
+                        const SizedBox(height: 20),
+                        _TotalCard(
+                          saved: state.totalSaved,
+                          target: state.totalTarget,
+                          goals: state.active.length,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Expanded(child: _buildBody(context, state)),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

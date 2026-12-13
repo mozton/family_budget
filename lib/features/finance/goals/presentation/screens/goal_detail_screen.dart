@@ -6,6 +6,7 @@ import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_event.dart';
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_state.dart';
 import 'package:family_budget/features/finance/goals/presentation/screens/goal_form_screen.dart';
+import 'package:family_budget/features/finance/goals/presentation/widgets/goal_menu_button.dart';
 import 'package:family_budget/features/finance/goals/presentation/widgets/goal_progress_bar.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
@@ -68,25 +69,9 @@ class GoalDetailScreen extends StatelessWidget {
               ),
             ),
             actions: [
-              PopupMenuButton<String>(
-                icon: const Icon(TablerIcons.dots, size: 20),
+              GoalMenuButton(
+                goal: goal,
                 onSelected: (value) => _onMenu(context, goal, value),
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Editar')),
-                  PopupMenuItem(
-                    value: 'archive',
-                    child: Text(
-                      goal.isArchived ? 'Desarchivar' : 'Archivar',
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text(
-                      'Eliminar meta',
-                      style: TextStyle(color: Color(0xFFEF4444)),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
