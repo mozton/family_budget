@@ -6,6 +6,7 @@ import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_event.dart';
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_state.dart';
 import 'package:family_budget/features/finance/goals/presentation/screens/goal_form_screen.dart';
+import 'package:family_budget/features/finance/goals/presentation/widgets/goal_progress_bar.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
@@ -465,15 +466,7 @@ class _ProgressCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(goal.icon, size: 22, color: accent),
-              ),
+              GoalIconBadge(icon: goal.icon, color: accent, size: 46),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -522,15 +515,7 @@ class _ProgressCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: goal.progress,
-              minHeight: 9,
-              backgroundColor: const Color(0xFFF3F4F6),
-              valueColor: AlwaysStoppedAnimation<Color>(accent),
-            ),
-          ),
+          GoalProgressBar(progress: goal.progress, color: accent, height: 9),
           const SizedBox(height: 8),
           Row(
             children: [

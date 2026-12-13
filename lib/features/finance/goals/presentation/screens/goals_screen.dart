@@ -4,6 +4,7 @@ import 'package:family_budget/features/finance/goals/presentation/bloc/goal_even
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_state.dart';
 import 'package:family_budget/features/finance/goals/presentation/screens/goal_detail_screen.dart';
 import 'package:family_budget/features/finance/goals/presentation/screens/goal_form_screen.dart';
+import 'package:family_budget/features/finance/goals/presentation/widgets/goal_progress_bar.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_state.dart';
 import 'package:flutter/material.dart';
@@ -314,83 +315,57 @@ class GoalCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(goal.icon, size: 20, color: accent),
-                  ),
+                  GoalIconBadge(icon: goal.icon, color: accent, size: 42),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                goal.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.quicksand(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF1F2937),
-                                ),
-                              ),
+                        Flexible(
+                          child: Text(
+                            goal.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.quicksand(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF1F2937),
                             ),
-                            if (goal.isPrivate)
-                              const Padding(
-                                padding: EdgeInsets.only(left: 6),
-                                child: Icon(
-                                  TablerIcons.lock,
-                                  size: 13,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            if (achieved)
-                              const Padding(
-                                padding: EdgeInsets.only(left: 6),
-                                child: Icon(
-                                  TablerIcons.circle_check,
-                                  size: 15,
-                                  color: Color(0xFF10B981),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'DOP ${_money.format(goal.savedAmount)} de '
-                          '${_money.format(goal.targetAmount)}',
-                          style: GoogleFonts.quicksand(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey[500],
                           ),
                         ),
+                        if (goal.isPrivate)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: Icon(
+                              TablerIcons.lock,
+                              size: 13,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        if (achieved)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: Icon(
+                              TablerIcons.circle_check,
+                              size: 15,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
                       ],
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: Colors.grey[400],
+                  Text(
+                    '${(goal.progress * 100).round()}%',
+                    style: GoogleFonts.quicksand(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: accent,
+                    ),
                   ),
+                  Icon(Icons.chevron_right_rounded, color: Colors.grey[400]),
                 ],
               ),
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: goal.progress,
-                  minHeight: 7,
-                  backgroundColor: const Color(0xFFF3F4F6),
-                  valueColor: AlwaysStoppedAnimation<Color>(accent),
-                ),
-              ),
+              GoalProgressBar(progress: goal.progress, color: accent, height: 8),
               if (goal.targetDate != null) ...[
                 const SizedBox(height: 8),
                 Row(
