@@ -112,6 +112,7 @@ class GoalLocalDataSourceImpl implements GoalLocalDataSource {
 
   @override
   Future<List<GoalEntity>> getGoals() async {
+    await _claimOrphanGoals();
     final rows =
         await (database.select(database.goals)..where(
               (g) => g.vaultId.equals(vaultId) & g.deletedAt.isNull(),
@@ -125,6 +126,40 @@ class GoalLocalDataSourceImpl implements GoalLocalDataSource {
     return rows
         .map((row) => row.toEntity(savedAmount: saved[row.remoteId] ?? 0))
         .toList(growable: false);
+  }
+
+  /// Adopta las metas guardadas sin bóveda.
+  ///
+  /// Una primera versión de la pantalla creaba la meta sin `vaultId`, así que
+  /// la fila quedaba invisible (la lista filtra por bóveda) y pendiente de
+  /// publicar. Aquí se le asigna la bóveda activa, como ya se hace con las
+  /// categorías heredadas, y se marca para republicarse.
+  Future<void> _claimOrphanGoals() async {
+    if (vaultId.isEmpty) {
+      return;
+    }
+    final orphans =
+        await (database.select(database.goals)..where(
+              (g) => g.vaultId.equals('') & g.deletedAt.isNull(),
+            ))
+            .get();
+    for (final row in orphans) {
+      final stamp = nextSyncStamp(row.syncMeta.updatedAt, clock());
+      await (database.update(
+        database.goals,
+      )..where((g) => g.id.equals(row.id))).write(
+        GoalsCompanion(
+          vaultId: Value(vaultId),
+          updatedAt: Value(epochMillis(stamp)),
+          syncStatus: const Value(SyncStatus.pendingCreate),
+        ),
+      );
+      await outbox.enqueue(
+        entityType: OutboxEntityType.goal,
+        entityRemoteId: row.remoteId ?? '',
+        operation: OutboxOperation.upsert,
+      );
+    }
   }
 
   /// Ahorrado por meta, en **una sola consulta**.

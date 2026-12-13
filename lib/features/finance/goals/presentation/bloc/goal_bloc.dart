@@ -1,3 +1,4 @@
+import 'package:family_budget/features/finance/goals/domain/entities/goal_entity.dart';
 import 'package:family_budget/features/finance/goals/domain/usecases/contribute_to_goal.dart';
 import 'package:family_budget/features/finance/goals/domain/usecases/create_goal.dart';
 import 'package:family_budget/features/finance/goals/domain/usecases/delete_goal.dart';
@@ -17,6 +18,12 @@ class GoalBloc extends Bloc<GoalEvent, GoalState> {
   final ContributeToGoal _contribute;
   final WithdrawFromGoal _withdraw;
 
+  /// Bóveda y dueño activos. Se estampan en la meta al guardarla: sin esto la
+  /// fila quedaba con `vaultId` vacío y la lista, que filtra por bóveda, no la
+  /// mostraba nunca (se creaba "en el limbo").
+  final String vaultId;
+  final String ownerId;
+
   GoalBloc({
     required GetGoals getGoals,
     required CreateGoal createGoal,
@@ -24,6 +31,8 @@ class GoalBloc extends Bloc<GoalEvent, GoalState> {
     required DeleteGoal deleteGoal,
     required ContributeToGoal contribute,
     required WithdrawFromGoal withdraw,
+    this.vaultId = '',
+    this.ownerId = '',
   }) : _getGoals = getGoals,
        _createGoal = createGoal,
        _updateGoal = updateGoal,
@@ -65,7 +74,7 @@ class GoalBloc extends Bloc<GoalEvent, GoalState> {
   Future<void> _onCreate(CreateGoalEvent event, Emitter<GoalState> emit) async {
     await _run(
       emit,
-      () => _createGoal(event.goal),
+      () => _createGoal(_stamp(event.goal)),
       successMessage: 'Meta creada.',
     );
   }
@@ -73,7 +82,7 @@ class GoalBloc extends Bloc<GoalEvent, GoalState> {
   Future<void> _onUpdate(UpdateGoalEvent event, Emitter<GoalState> emit) async {
     await _run(
       emit,
-      () => _updateGoal(event.goal),
+      () => _updateGoal(_stamp(event.goal)),
       successMessage: 'Meta actualizada.',
     );
   }
@@ -114,6 +123,16 @@ class GoalBloc extends Bloc<GoalEvent, GoalState> {
         amount: event.amount,
       ),
       successMessage: 'Retiro guardado.',
+    );
+  }
+
+  /// Rellena la bóveda y el dueño que falten en la entidad.
+  GoalEntity _stamp(GoalEntity goal) {
+    return goal.copyWith(
+      vaultId: goal.vaultId?.isNotEmpty == true
+          ? goal.vaultId
+          : (vaultId.isNotEmpty ? vaultId : null),
+      ownerId: goal.ownerId.isNotEmpty ? goal.ownerId : ownerId,
     );
   }
 

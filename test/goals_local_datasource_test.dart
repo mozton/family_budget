@@ -220,6 +220,40 @@ void main() {
     expect(operations, contains(OutboxOperation.delete));
   });
 
+  test('una meta guardada sin bóveda se adopta y aparece en la lista',
+      () async {
+    // Fila creada por la versión con el bug: vaultId vacío.
+    final now = DateTime.utc(2026, 12, 12, 9);
+    await database.into(database.goals).insert(
+      GoalsCompanion.insert(
+        remoteId: const Value('goal-huerfana'),
+        name: 'Nevera nueva',
+        targetAmount: 30000,
+        iconCodePoint: 0xe000,
+        colorValue: 0xFF7C3AED,
+        ownerId: _userId,
+        vaultId: const Value(''),
+        date: now,
+        updatedAt: Value(epochMillis(now)),
+      ),
+    );
+
+    final goals = await local.getGoals();
+
+    expect(goals.map((g) => g.remoteId), contains('goal-huerfana'));
+    final row = await (database.select(database.goals)
+          ..where((g) => g.remoteId.equals('goal-huerfana')))
+        .getSingle();
+    expect(row.vaultId, _vaultId);
+    expect(row.syncStatus, SyncStatus.pendingCreate);
+
+    final pendientes = await local.outbox.dueEntries();
+    expect(
+      pendientes.map((entry) => entry.entityRemoteId),
+      contains('goal-huerfana'),
+    );
+  });
+
   test('las metas quedan aisladas por bóveda', () async {
     final otraBoveda = GoalLocalDataSourceImpl(
       database: database,

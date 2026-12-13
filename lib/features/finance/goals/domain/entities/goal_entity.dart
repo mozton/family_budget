@@ -56,6 +56,40 @@ class GoalEntity {
 
   bool get isDeleted => deletedAt != null;
 
+  GoalEntity copyWith({
+    String? id,
+    String? remoteId,
+    String? name,
+    double? targetAmount,
+    DateTime? targetDate,
+    IconData? icon,
+    Color? color,
+    bool? isArchived,
+    bool? isPrivate,
+    String? ownerId,
+    String? vaultId,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
+    double? savedAmount,
+  }) {
+    return GoalEntity(
+      id: id ?? this.id,
+      remoteId: remoteId ?? this.remoteId,
+      name: name ?? this.name,
+      targetAmount: targetAmount ?? this.targetAmount,
+      targetDate: targetDate ?? this.targetDate,
+      icon: icon ?? this.icon,
+      color: color ?? this.color,
+      isArchived: isArchived ?? this.isArchived,
+      isPrivate: isPrivate ?? this.isPrivate,
+      ownerId: ownerId ?? this.ownerId,
+      vaultId: vaultId ?? this.vaultId,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      savedAmount: savedAmount ?? this.savedAmount,
+    );
+  }
+
   /// Progreso entre 0 y 1, listo para una barra.
   double get progress {
     if (targetAmount <= 0) {

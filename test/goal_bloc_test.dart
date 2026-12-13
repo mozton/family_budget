@@ -103,6 +103,8 @@ void main() {
         ownerId: _userId,
         vaultId: _vaultId,
       ),
+      vaultId: _vaultId,
+      ownerId: _userId,
     );
     addTearDown(bloc.close);
   });
@@ -136,6 +138,29 @@ void main() {
     expect(goals.items.map((g) => g.name), contains('Nevera'));
     expect(bloc.state.infoMessage, 'Meta creada.');
     expect(bloc.state.errorMessage, isNull);
+  });
+
+  test('la meta creada queda sellada con la bóveda y el dueño', () async {
+    // La pantalla no conoce la bóveda: si el BLoC no la estampa, la fila se
+    // guarda con vaultId vacío y la lista (que filtra por bóveda) nunca la
+    // muestra. Este es exactamente el bug que se corrigió.
+    final sinBoveda = GoalEntity(
+      id: '',
+      remoteId: 'goal-huerfana',
+      name: 'Nevera',
+      targetAmount: 30000,
+      icon: const IconData(0xe000),
+      color: const Color(0xFF7C3AED),
+    );
+
+    bloc.add(CreateGoalEvent(sinBoveda));
+    await settle();
+
+    final guardada = goals.items.firstWhere(
+      (g) => g.remoteId == 'goal-huerfana',
+    );
+    expect(guardada.vaultId, _vaultId);
+    expect(guardada.ownerId, _userId);
   });
 
   test('abonar crea una transferencia etiquetada hacia la cuenta de ahorro',

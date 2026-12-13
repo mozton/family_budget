@@ -242,6 +242,8 @@ class _FinanceProvidersState extends State<FinanceProviders> {
               ownerId: user.uid,
               vaultId: vault.id,
             ),
+            vaultId: vault.id,
+            ownerId: user.uid,
           )..add(const LoadGoalsEvent()),
         ),
         BlocProvider(
