@@ -452,7 +452,9 @@ class _ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final achieved = goal.isAchieved;
-    final accent = achieved ? const Color(0xFF10B981) : const Color(0xFF7C3AED);
+    // El mismo color de la meta que en la tarjeta; el verde se reserva para el
+    // distintivo de "conseguida".
+    final accent = goal.color ?? const Color(0xFF7C3AED);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -499,7 +501,7 @@ class _ProgressCard extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
+                    color: const Color(0xFF10B981).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -507,7 +509,7 @@ class _ProgressCard extends StatelessWidget {
                     style: GoogleFonts.quicksand(
                       fontSize: 9,
                       fontWeight: FontWeight.bold,
-                      color: accent,
+                      color: const Color(0xFF10B981),
                       letterSpacing: 0.8,
                     ),
                   ),

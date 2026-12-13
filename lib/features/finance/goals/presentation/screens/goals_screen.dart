@@ -296,29 +296,37 @@ class GoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Cada meta lleva su color (el que se elige en el formulario).
+    final accent = goal.color ?? const Color(0xFF7C3AED);
     final achieved = goal.isAchieved;
-    final accent = achieved ? const Color(0xFF10B981) : const Color(0xFF7C3AED);
 
     return Opacity(
       opacity: muted ? 0.6 : 1,
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFF3F4F6)),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  GoalIconBadge(icon: goal.icon, color: accent, size: 42),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Row(
+              GoalIconBadge(icon: goal.icon, color: accent, size: 62),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
                       children: [
                         Flexible(
                           child: Text(
@@ -326,9 +334,9 @@ class GoalCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.quicksand(
-                              fontSize: 15,
+                              fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF1F2937),
+                              color: const Color(0xFF111827),
                             ),
                           ),
                         ),
@@ -337,7 +345,7 @@ class GoalCard extends StatelessWidget {
                             padding: EdgeInsets.only(left: 6),
                             child: Icon(
                               TablerIcons.lock,
-                              size: 13,
+                              size: 12,
                               color: Colors.grey,
                             ),
                           ),
@@ -346,47 +354,40 @@ class GoalCard extends StatelessWidget {
                             padding: EdgeInsets.only(left: 6),
                             child: Icon(
                               TablerIcons.circle_check,
-                              size: 15,
+                              size: 14,
                               color: Color(0xFF10B981),
                             ),
                           ),
+                        const Spacer(),
+                        Text(
+                          '${(goal.progress * 100).round()}%',
+                          style: GoogleFonts.quicksand(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey[400],
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                  Text(
-                    '${(goal.progress * 100).round()}%',
-                    style: GoogleFonts.quicksand(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: accent,
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: Colors.grey[400]),
-                ],
-              ),
-              const SizedBox(height: 12),
-              GoalProgressBar(progress: goal.progress, color: accent, height: 8),
-              if (goal.targetDate != null) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(
-                      TablerIcons.calendar,
-                      size: 12,
-                      color: Colors.grey[400],
-                    ),
-                    const SizedBox(width: 4),
+                    const SizedBox(height: 8),
+                    GoalProgressBar(progress: goal.progress, color: accent),
+                    const SizedBox(height: 7),
                     Text(
-                      DateFormat('dd/MM/yyyy').format(goal.targetDate!),
+                      'DOP ${_money.format(goal.savedAmount)} '
+                      'DE ${_money.format(goal.targetAmount)}'
+                      '${goal.targetDate == null ? '' : ' · ${DateFormat('dd/MM/yyyy').format(goal.targetDate!)}'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.quicksand(
-                        fontSize: 10,
+                        fontSize: 9.5,
                         fontWeight: FontWeight.w600,
                         color: Colors.grey[400],
+                        letterSpacing: 0.4,
                       ),
                     ),
                   ],
                 ),
-              ],
+              ),
             ],
           ),
         ),

@@ -15,7 +15,7 @@ class GoalProgressBar extends StatelessWidget {
     super.key,
     required this.progress,
     required this.color,
-    this.height = 8,
+    this.height = 7,
   });
 
   @override
@@ -26,7 +26,7 @@ class GoalProgressBar extends StatelessWidget {
       borderRadius: BorderRadius.circular(height),
       child: Container(
         height: height,
-        color: const Color(0xFFF3F4F6),
+        color: const Color(0xFFF1F2F4),
         child: Align(
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(
@@ -34,12 +34,7 @@ class GoalProgressBar extends StatelessWidget {
             child: Container(
               height: height,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    color.withValues(alpha: 0.55),
-                    color,
-                  ],
-                ),
+                gradient: LinearGradient(colors: goalGradient(color)),
               ),
             ),
           ),
@@ -49,10 +44,21 @@ class GoalProgressBar extends StatelessWidget {
   }
 }
 
-/// Caja del icono: degradado translúcido del color de la meta.
+/// Degradado vivo del color de la meta: de un tono más claro al pleno.
 ///
-/// El icono va oscuro a propósito: sobre un tinte claro de baja opacidad el
-/// blanco se lava y el negro conserva el contraste.
+/// Se usa en el badge del icono y en la barra, para que ambos sean el mismo
+/// color. Un tono translúcido lavaba el conjunto; este mantiene el color de la
+/// meta reconocible.
+List<Color> goalGradient(Color color) {
+  return [
+    Color.lerp(color, Colors.white, 0.22)!,
+    color,
+  ];
+}
+
+/// Caja del icono: degradado del color de la meta con el icono en negro.
+///
+/// El negro conserva el contraste sobre el degradado sin competir con el color.
 class GoalIconBadge extends StatelessWidget {
   final IconData icon;
   final Color color;
@@ -62,7 +68,7 @@ class GoalIconBadge extends StatelessWidget {
     super.key,
     required this.icon,
     required this.color,
-    this.size = 44,
+    this.size = 64,
   });
 
   @override
@@ -74,17 +80,13 @@ class GoalIconBadge extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            color.withValues(alpha: 0.30),
-            color.withValues(alpha: 0.08),
-          ],
+          colors: goalGradient(color),
         ),
-        borderRadius: BorderRadius.circular(size * 0.32),
-        border: Border.all(color: color.withValues(alpha: 0.22)),
+        borderRadius: BorderRadius.circular(size * 0.30),
       ),
       child: Icon(
         icon,
-        size: size * 0.48,
+        size: size * 0.42,
         color: const Color(0xFF111827),
       ),
     );
