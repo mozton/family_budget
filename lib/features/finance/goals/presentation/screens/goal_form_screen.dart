@@ -4,6 +4,7 @@ import 'package:family_budget/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:family_budget/features/finance/goals/domain/entities/goal_entity.dart';
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc.dart';
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_event.dart';
+import 'package:family_budget/features/finance/goals/presentation/widgets/goal_progress_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -213,37 +214,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            _label('ICONO'),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final icon in AppIcons.categoryIcons)
-                  GestureDetector(
-                    onTap: () => setState(() => _icon = icon),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: icon == _icon
-                            ? _color.withValues(alpha: 0.15)
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: icon == _icon
-                              ? _color
-                              : const Color(0xFFF3F4F6),
-                        ),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 20,
-                        color: icon == _icon ? _color : Colors.grey[500],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            _buildIconSelector(),
             const SizedBox(height: 20),
             ColorPicker(
               title: 'COLOR',
@@ -298,6 +269,67 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
         ),
       ),
     );
+  }
+
+  /// Tarjeta que abre el selector de iconos.
+  ///
+  /// Igual que en "Nueva categoría": la rejilla no se muestra suelta en el
+  /// formulario, se elige en una hoja para no llenar la pantalla de iconos.
+  Widget _buildIconSelector() {
+    return GestureDetector(
+      onTap: _pickIcon,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+        child: Row(
+          children: [
+            GoalIconBadge(icon: _icon, color: _color, size: 46),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ICONO',
+                    style: GoogleFonts.quicksand(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey[400],
+                      letterSpacing: 1.4,
+                    ),
+                  ),
+                  Text(
+                    'Toca para cambiar',
+                    style: GoogleFonts.quicksand(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF1F2937),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: Colors.grey[400]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickIcon() async {
+    final selected = await showModalBottomSheet<IconData>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _IconPickerSheet(selected: _icon, color: _color),
+    );
+    if (selected != null) {
+      setState(() => _icon = selected);
+    }
   }
 
   Widget _label(String text) {
@@ -371,6 +403,101 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
             color: Colors.grey[500],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Selector de iconos de la meta.
+///
+/// Devuelve el icono elegido (`IconData`) por el `Navigator`.
+class _IconPickerSheet extends StatelessWidget {
+  final IconData selected;
+  final Color color;
+
+  const _IconPickerSheet({required this.selected, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.72,
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+      decoration: const BoxDecoration(
+        color: Color(0xFFFDFBFF),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 40,
+            height: 4,
+            margin: const EdgeInsets.only(bottom: 20),
+            decoration: BoxDecoration(
+              color: Colors.grey[300],
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Row(
+            children: [
+              Text(
+                'Selecciona un icono',
+                style: GoogleFonts.quicksand(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF1F2937),
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                child: Icon(
+                  TablerIcons.x,
+                  size: 18,
+                  color: Colors.grey[400],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: GridView.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+              ),
+              itemCount: AppIcons.categoryIcons.length,
+              itemBuilder: (context, index) {
+                final icon = AppIcons.categoryIcons[index];
+                final isSelected = icon == selected;
+                return GestureDetector(
+                  onTap: () => Navigator.of(context).pop(icon),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: isSelected
+                          ? LinearGradient(colors: goalGradient(color))
+                          : null,
+                      color: isSelected ? null : Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isSelected
+                            ? Colors.transparent
+                            : const Color(0xFFF3F4F6),
+                      ),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 22,
+                      color: isSelected
+                          ? const Color(0xFF111827)
+                          : Colors.grey[500],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
