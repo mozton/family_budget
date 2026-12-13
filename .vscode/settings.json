@@ -2,6 +2,9 @@
   // Ruta explícita al SDK: evita el "flutter: command not found" / "Unable to
   // find Flutter SDK" cuando el IDE arranca sin el PATH del terminal.
   "dart.flutterSdkPath": "/Users/zamirflorentinoortega/Development/flutter",
+  // Guardar un archivo hace hot reload sin tocar nada más. Solo aplica a
+  // sesiones en modo debug: en release/perfil no hay hot reload.
+  "dart.flutterHotReloadOnSave": "always",
   // No indexar artefactos generados: acelera la búsqueda y el análisis.
   "files.exclude": {
     "**/.dart_tool": true,
