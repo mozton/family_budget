@@ -10,6 +10,7 @@ import 'package:family_budget/features/finance/transactions/domain/entities/tran
 import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
+import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
@@ -26,7 +27,13 @@ class GoalDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<GoalBloc, GoalState>(
+    return BlocListener<TransactionBloc, TransactionState>(
+      listenWhen: (previous, current) =>
+          previous.mutationCount != current.mutationCount,
+      listener: (context, _) {
+        context.read<GoalBloc>().add(const LoadGoalsEvent(silent: true));
+      },
+      child: BlocBuilder<GoalBloc, GoalState>(
       builder: (context, state) {
         final goal = state.byRemoteId(goalRemoteId);
         if (goal == null) {
@@ -175,6 +182,7 @@ class GoalDetailScreen extends StatelessWidget {
           ),
         );
       },
+      ),
     );
   }
 

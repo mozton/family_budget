@@ -26,6 +26,7 @@ void main() {
   late EnsureSavingsAccount ensureSavings;
   late ContributeToGoal contribute;
   late WithdrawFromGoal withdraw;
+  late _TransactionsOverLocal transactionsRepo;
 
   setUp(() async {
     database = AppDatabase.forTesting(NativeDatabase.memory());
@@ -48,7 +49,8 @@ void main() {
       ownerId: _userId,
       vaultId: _vaultId,
     );
-    final transactions = _TransactionsOverLocal(transactionLocal);
+    transactionsRepo = _TransactionsOverLocal(transactionLocal);
+    final transactions = transactionsRepo;
     contribute = ContributeToGoal(
       transactions: transactions,
       ensureSavingsAccount: ensureSavings,
@@ -196,6 +198,37 @@ void main() {
     );
 
     expect((await leerMeta()).savedAmount, 1000);
+  });
+
+  test('borrar el aporte desde Movimientos lo deshace en la meta', () async {
+    final goal = await leerMeta();
+    final transfer = await contribute(
+      goal: goal,
+      fromAccountRemoteId: _cashId,
+      amount: 2000,
+    );
+    expect((await leerMeta()).savedAmount, 2000);
+
+    await transactionsRepo.delete(transfer.remoteId);
+
+    expect((await leerMeta()).savedAmount, 0);
+    expect(await saldoDe(_cashId), 5000);
+  });
+
+  test('editar el aporte revierte el anterior y conserva la etiqueta', () async {
+    final goal = await leerMeta();
+    final transfer = await contribute(
+      goal: goal,
+      fromAccountRemoteId: _cashId,
+      amount: 2000,
+    );
+
+    // El formulario de edición reconstruye la transferencia: debe arrastrar
+    // `goalRemoteId` o la meta pierde el aporte.
+    await transactionsRepo.update(transfer.copyWith(amount: 700));
+
+    expect((await leerMeta()).savedAmount, 700);
+    expect(await saldoDe(_cashId), 4300);
   });
 
   test('el aporte a una meta privada se registra también como privado',

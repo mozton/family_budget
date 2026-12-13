@@ -128,6 +128,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         isPrivate: _isPrivate,
         ownerId: transaction.ownerId,
         vaultId: transaction.vaultId,
+        // Editar un aporte no debe desligarlo de su meta: si se pierde la
+        // etiqueta, el progreso de la meta baja de golpe aunque el dinero
+        // siga en la cuenta de ahorro.
+        goalRemoteId: transaction.goalRemoteId,
         accountId: _accountId!,
         categoryId: _categoryId!,
       );
@@ -149,6 +153,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         isPrivate: _isPrivate,
         ownerId: transaction.ownerId,
         vaultId: transaction.vaultId,
+        // Editar un aporte no debe desligarlo de su meta: si se pierde la
+        // etiqueta, el progreso de la meta baja de golpe aunque el dinero
+        // siga en la cuenta de ahorro.
+        goalRemoteId: transaction.goalRemoteId,
         accountId: _accountId!,
         categoryId: _categoryId!,
       );
@@ -174,6 +182,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         isPrivate: _isPrivate,
         ownerId: transaction.ownerId,
         vaultId: transaction.vaultId,
+        // Editar un aporte no debe desligarlo de su meta: si se pierde la
+        // etiqueta, el progreso de la meta baja de golpe aunque el dinero
+        // siga en la cuenta de ahorro.
+        goalRemoteId: transaction.goalRemoteId,
         fromAccountId: _fromAccountId!,
         toAccountId: _toAccountId!,
       );
