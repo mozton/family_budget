@@ -1,6 +1,8 @@
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc.dart';
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_event.dart';
 import 'package:family_budget/features/finance/goals/presentation/screens/goals_screen.dart';
+import 'package:family_budget/features/vault/presentation/bloc/vault_bloc.dart';
+import 'package:family_budget/features/vault/presentation/bloc/vault_event.dart';
 
 import 'package:family_budget/features/finance/transactions/presentation/screens/home_screen.dart';
 import 'package:family_budget/features/main_navigation/presentation/pages/dashboard_page.dart';
@@ -35,6 +37,11 @@ class _MainNavigationState extends State<MainNavigation> {
     // móvil (o que no se haya visto por la sincronización) aparece al instante.
     if (index == 2) {
       context.read<GoalBloc>().add(const LoadGoalsEvent(silent: true));
+    }
+    // Perfil muestra el número de miembros: al entrar se relee la bóveda para
+    // no quedarse con una copia vieja del documento.
+    if (index == 3) {
+      context.read<VaultBloc>().add(const VaultRefreshRequested());
     }
   }
 

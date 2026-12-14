@@ -42,3 +42,11 @@ class VaultSelectRequested extends VaultEvent {
 class VaultErrorCleared extends VaultEvent {
   const VaultErrorCleared();
 }
+
+/// Relee la bóveda activa del servidor y actualiza su estado.
+///
+/// La lista llega por un stream, pero si el listener se quedó con una copia
+/// vieja (caché, app en segundo plano) el recuento de miembros no se movía.
+class VaultRefreshRequested extends VaultEvent {
+  const VaultRefreshRequested();
+}

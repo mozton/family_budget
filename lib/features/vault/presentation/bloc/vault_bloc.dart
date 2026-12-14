@@ -17,6 +17,7 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
     on<VaultCreateRequested>(_onCreate);
     on<VaultJoinRequested>(_onJoin);
     on<VaultSelectRequested>(_onSelect);
+    on<VaultRefreshRequested>(_onRefresh);
     on<VaultErrorCleared>(_onErrorCleared);
   }
 
@@ -125,6 +126,31 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
     } catch (_) {
       // La selección local ya quedó aplicada; el error de red no debe
       // impedir que la UI cambie de bóveda.
+    }
+  }
+
+  Future<void> _onRefresh(
+    VaultRefreshRequested event,
+    Emitter<VaultState> emit,
+  ) async {
+    final active = state.activeVault;
+    if (active == null) {
+      return;
+    }
+    try {
+      final fresh = await repository.getVault(active.id);
+      if (fresh == null) {
+        return;
+      }
+      emit(
+        state.copyWith(
+          vaults: _upsert(fresh),
+          activeVault: fresh,
+          clearError: true,
+        ),
+      );
+    } catch (_) {
+      // Sin conexión: se queda lo que ya había en pantalla.
     }
   }
 

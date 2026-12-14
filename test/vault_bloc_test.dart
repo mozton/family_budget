@@ -46,6 +46,28 @@ void main() {
     expect(state.isLoading, isFalse);
   });
 
+  test('refrescar la bóveda actualiza el número de miembros', () async {
+    repository.activeVaultId = 'vault-1';
+    bloc.add(const VaultStarted());
+    await Future<void>.delayed(Duration.zero);
+    repository.emit([_vault(id: 'vault-1', name: 'Casa')]);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(bloc.state.activeVault?.memberCount, 1);
+
+    // La pareja se unió en el otro móvil: el servidor ya tiene dos miembros.
+    repository.freshVault = _vault(
+      id: 'vault-1',
+      name: 'Casa',
+      memberIds: ['uid-1', 'uid-2'],
+    );
+    bloc.add(const VaultRefreshRequested());
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    expect(bloc.state.activeVault?.memberCount, 2);
+    expect(bloc.state.vaults.single.memberCount, 2);
+  });
+
   test('crea una bóveda y la deja como activa', () async {
     bloc.add(const VaultStarted());
     await Future<void>.delayed(Duration.zero);
@@ -123,8 +145,11 @@ class _FakeVaultRepository implements VaultRepository {
     activeVaultId = vaultId;
   }
 
+  /// Bóveda que devolvería el servidor en una relectura fresca.
+  VaultEntity? freshVault;
+
   @override
-  Future<VaultEntity?> getVault(String vaultId) async => null;
+  Future<VaultEntity?> getVault(String vaultId) async => freshVault;
 
   @override
   Future<VaultEntity> createVault({
