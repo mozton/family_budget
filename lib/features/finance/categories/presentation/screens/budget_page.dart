@@ -32,18 +32,35 @@ class BudgetPage extends StatelessWidget {
                   transaction.date.month == now.month,
             )
             .toList();
-        final totalSpent = monthlyExpenses.fold<double>(
+        // Una categoría con presupuesto 0 (o vacío) NO está presupuestada: no
+        // entra en el total, no avisa de "límite excedido" y se anuncia aparte.
+        final allExpenseCategories = state.categories
+            .where((e) => e.type == CategoryType.expense)
+            .toList();
+        final categories = allExpenseCategories
+            .where((e) => (e.targetAmount ?? 0) > 0)
+            .toList();
+        final unbudgetedCount =
+            allExpenseCategories.length - categories.length;
+
+        final budgetedIds = <String>{
+          for (final category in categories)
+            if (category.id.isNotEmpty) category.id,
+          for (final category in categories)
+            if (category.remoteId.isNotEmpty) category.remoteId,
+        };
+        final budgetedExpenses = monthlyExpenses
+            .where(
+              (transaction) => budgetedIds.contains(transaction.categoryId),
+            )
+            .toList();
+        final totalSpent = budgetedExpenses.fold<double>(
           0,
           (sum, transaction) => sum + transaction.amount,
         );
-        final categories = state.categories
-            .where((e) => e.type == CategoryType.expense)
-            .toList();
         double categoryTotalLimit = 0;
-        for (var e in categories) {
-          if (e.type == CategoryType.expense) {
-            categoryTotalLimit += e.targetAmount ?? 0;
-          }
+        for (final e in categories) {
+          categoryTotalLimit += e.targetAmount ?? 0;
         }
         final budgetPercent = categoryTotalLimit > 0
             ? (totalSpent / categoryTotalLimit).clamp(0.0, 1.0)
@@ -105,6 +122,10 @@ class BudgetPage extends StatelessWidget {
                         ),
                       ],
                     ),
+                  if (unbudgetedCount > 0) ...[
+                    const SizedBox(height: 4),
+                    _buildUnbudgetedNote(unbudgetedCount),
+                  ],
                   const SizedBox(height: 20),
                   _buildAddExpenseCategoryButton(context),
                   const SizedBox(height: 100), // Espacio para el navbar
@@ -114,6 +135,48 @@ class BudgetPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  /// Aviso informativo de las categorías que no tienen presupuesto.
+  ///
+  /// No son parte del tablero: no suman al límite ni disparan alertas.
+  Widget _buildUnbudgetedNote(int count) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.info_outline,
+            size: 16,
+            color: Colors.grey[400],
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              count == 1
+                  ? '1 categoría sin presupuesto no cuenta aquí ni genera avisos. '
+                        'Edítala y asígnale un monto para incluirla.'
+                  : '$count categorías sin presupuesto no cuentan aquí ni '
+                        'generan avisos. Edítalas y asígnales un monto para '
+                        'incluirlas.',
+              style: GoogleFonts.quicksand(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey[500],
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -219,7 +282,7 @@ class BudgetPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "TOTAL GASTADO",
+                    "GASTADO DEL PRESUPUESTO",
                     style: GoogleFonts.quicksand(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,

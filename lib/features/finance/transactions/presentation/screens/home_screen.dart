@@ -97,11 +97,40 @@ class HomeScreen extends StatelessWidget {
       0,
       (sum, account) => sum + account.balance,
     );
-    final monthlyBudget = categories
-        .where((category) => category.type == CategoryType.expense)
-        .fold<double>(0, (sum, category) => sum + (category.targetAmount ?? 0));
+    // Solo cuentan las categorías de gasto con presupuesto real: una categoría
+    // con objetivo 0 (o vacío) no está presupuestada y no debe mover el avance.
+    final budgetedCategories = categories
+        .where(
+          (category) =>
+              category.type == CategoryType.expense &&
+              (category.targetAmount ?? 0) > 0,
+        )
+        .toList();
+    final budgetedIds = <String>{
+      for (final category in budgetedCategories)
+        if (category.id.isNotEmpty) category.id,
+      for (final category in budgetedCategories)
+        if (category.remoteId.isNotEmpty) category.remoteId,
+    };
+    final budgetedExpense = monthlyTransactions
+        .whereType<ExpenseEntity>()
+        .where((transaction) => budgetedIds.contains(transaction.categoryId))
+        .fold<double>(0, (sum, transaction) => sum + transaction.amount);
+    final monthlyBudget = budgetedCategories.fold<double>(
+      0,
+      (sum, category) => sum + (category.targetAmount ?? 0),
+    );
 
     final expenseSlices = _buildExpenseSlices(monthlyTransactions, categories);
+    final budgetExpenseSlices = _buildExpenseSlices(
+      monthlyTransactions
+          .whereType<ExpenseEntity>()
+          .where(
+            (transaction) => budgetedIds.contains(transaction.categoryId),
+          )
+          .toList(),
+      categories,
+    );
     final weekDays = _buildWeekDays(transactions, now);
     final recentTransactions = transactions.take(5).toList();
 
@@ -125,9 +154,11 @@ class HomeScreen extends StatelessWidget {
               _buildBalanceCard(totalBalance, monthlyIncome, monthlyExpense),
               const SizedBox(height: 24),
               _buildMonthSummaryCard(
-                spent: monthlyExpense,
+                totalSpent: monthlyExpense,
+                budgetedSpent: budgetedExpense,
                 budget: monthlyBudget,
-                slices: expenseSlices,
+                allSlices: expenseSlices,
+                budgetSlices: budgetExpenseSlices,
                 now: now,
               ),
               const SizedBox(height: 20),
@@ -312,124 +343,20 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildMonthSummaryCard({
-    required double spent,
+    required double totalSpent,
+    required double budgetedSpent,
     required double budget,
-    required List<_ExpenseSlice> slices,
+    required List<_ExpenseSlice> allSlices,
+    required List<_ExpenseSlice> budgetSlices,
     required DateTime now,
   }) {
-    final progress = budget > 0 ? (spent / budget).clamp(0.0, 1.0) : 0.0;
-
-    return _SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Resumen del mes',
-                  style: GoogleFonts.quicksand(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF374151),
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: _primaryPurple.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  _monthLabel(now),
-                  style: GoogleFonts.quicksand(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: _primaryPurple,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (slices.isEmpty)
-            Row(
-              children: [
-                const _DonutChart(slices: [], total: 0, size: 118),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    'Aún no hay gastos este mes. Cuando registres uno, aquí verás el desglose por categoría.',
-                    style: GoogleFonts.quicksand(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.grey[500],
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            )
-          else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                _DonutChart(slices: slices, total: spent, size: 118),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    children: slices
-                        .map((slice) => _LegendRow(slice: slice))
-                        .toList(),
-                  ),
-                ),
-              ],
-            ),
-          const SizedBox(height: 18),
-          const Divider(height: 1, color: Color(0xFFF3F4F6)),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Presupuesto mensual',
-                  style: GoogleFonts.quicksand(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF374151),
-                  ),
-                ),
-              ),
-              Text(
-                'DOP ${_money(spent)} / ${budget > 0 ? _money(budget) : '—'}',
-                style: GoogleFonts.quicksand(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey[600],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _ProgressBar(progress: progress),
-          if (budget <= 0) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Define un presupuesto en tus categorías de gasto para ver el avance.',
-              style: GoogleFonts.quicksand(
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey[400],
-              ),
-            ),
-          ],
-        ],
-      ),
+    return _MonthSummaryCard(
+      totalSpent: totalSpent,
+      budgetedSpent: budgetedSpent,
+      budget: budget,
+      allSlices: allSlices,
+      budgetSlices: budgetSlices,
+      now: now,
     );
   }
 
@@ -782,6 +709,244 @@ class _LegendRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Tarjeta "Resumen del mes".
+///
+/// Arranca en **presupuesto**: gráfico y avance solo de las categorías
+/// presupuestadas (las que tienen objetivo > 0). Un toque en el bloque inferior
+/// cambia a **gastado este mes**: toda la vista, gráfico incluido, pasa al gasto
+/// total del mes.
+class _MonthSummaryCard extends StatefulWidget {
+  final double totalSpent;
+  final double budgetedSpent;
+  final double budget;
+  final List<_ExpenseSlice> allSlices;
+  final List<_ExpenseSlice> budgetSlices;
+  final DateTime now;
+
+  const _MonthSummaryCard({
+    required this.totalSpent,
+    required this.budgetedSpent,
+    required this.budget,
+    required this.allSlices,
+    required this.budgetSlices,
+    required this.now,
+  });
+
+  @override
+  State<_MonthSummaryCard> createState() => _MonthSummaryCardState();
+}
+
+class _MonthSummaryCardState extends State<_MonthSummaryCard> {
+  bool _onlyBudget = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final showBudget = _onlyBudget;
+    final slices = showBudget ? widget.budgetSlices : widget.allSlices;
+    final shownTotal = showBudget ? widget.budgetedSpent : widget.totalSpent;
+    final progress = widget.budget > 0
+        ? (widget.budgetedSpent / widget.budget).clamp(0.0, 1.0)
+        : 0.0;
+
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Resumen del mes',
+                  style: GoogleFonts.quicksand(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF374151),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: _primaryPurple.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _monthLabel(widget.now),
+                  style: GoogleFonts.quicksand(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: _primaryPurple,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (slices.isEmpty)
+            Row(
+              children: [
+                const _DonutChart(slices: [], total: 0, size: 118),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    showBudget
+                        ? 'No hay gastos en categorías con presupuesto. El gasto total sigue disponible abajo.'
+                        : 'Aún no hay gastos este mes. Cuando registres uno, aquí verás el desglose por categoría.',
+                    style: GoogleFonts.quicksand(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[500],
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _DonutChart(slices: slices, total: shownTotal, size: 118),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    children: slices
+                        .map((slice) => _LegendRow(slice: slice))
+                        .toList(),
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 18),
+          const Divider(height: 1, color: Color(0xFFF3F4F6)),
+          const SizedBox(height: 14),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _onlyBudget = !_onlyBudget),
+            child: showBudget
+                ? _buildBudgetBlock(progress)
+                : _buildTotalBlock(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBudgetBlock(double progress) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Presupuesto mensual',
+                style: GoogleFonts.quicksand(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF374151),
+                ),
+              ),
+            ),
+            Text(
+              'DOP ${_money(widget.budgetedSpent)} / '
+              '${widget.budget > 0 ? _money(widget.budget) : '—'}',
+              style: GoogleFonts.quicksand(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey[600],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _ProgressBar(progress: progress),
+        const SizedBox(height: 8),
+        if (widget.budget <= 0)
+          Text(
+            'Define un presupuesto en tus categorías de gasto para ver el avance.',
+            style: GoogleFonts.quicksand(
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey[400],
+            ),
+          )
+        else
+          _buildTapHint('Toca para ver el gasto total del mes'),
+      ],
+    );
+  }
+
+  Widget _buildTotalBlock() {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Gastado este mes',
+                style: GoogleFonts.quicksand(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF374151),
+                ),
+              ),
+            ),
+            Text(
+              'DOP ${_money(widget.totalSpent)}',
+              style: GoogleFonts.quicksand(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey[600],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Incluye todas las categorías, tengan presupuesto o no.',
+            style: GoogleFonts.quicksand(
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey[400],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        _buildTapHint('Toca para volver al presupuesto'),
+      ],
+    );
+  }
+
+  Widget _buildTapHint(String text) {
+    return Row(
+      children: [
+        Icon(Icons.swap_horiz_rounded, size: 12, color: Colors.grey[400]),
+        const SizedBox(width: 4),
+        // Flexible: en pantallas estrechas la ayuda se recorta en vez de
+        // desbordar la fila.
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.quicksand(
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey[400],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -86,11 +86,110 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('TOTAL GASTADO'), findsOneWidget);
+    expect(find.text('GASTADO DEL PRESUPUESTO'), findsOneWidget);
     expect(find.text('Límite: \$1,000'), findsOneWidget);
     expect(find.text('Comida'), findsOneWidget);
     expect(find.text('\$250'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('una categoría con presupuesto 0 no cuenta ni avisa',
+      (tester) async {
+    final conPresupuesto = CategoryEntity(
+      id: '1',
+      remoteId: 'category-1',
+      name: 'Comida',
+      icon: Icons.restaurant,
+      color: const Color(0xFFEF4444),
+      type: CategoryType.expense,
+      currentAmount: 250,
+      targetAmount: 1000,
+      ownerId: 'uid-1',
+      vaultId: 'vault-1',
+    );
+    final sinPresupuesto = CategoryEntity(
+      id: '2',
+      remoteId: 'category-2',
+      name: 'Ocio',
+      icon: Icons.sports_esports,
+      color: const Color(0xFF22C55E),
+      type: CategoryType.expense,
+      currentAmount: 300,
+      targetAmount: 0,
+      ownerId: 'uid-1',
+      vaultId: 'vault-1',
+    );
+    final categoryRepository = _FakeCategoryRepository([
+      conPresupuesto,
+      sinPresupuesto,
+    ]);
+    final transactionRepository = _FakeTransactionRepository([
+      ExpenseEntity(
+        id: '1',
+        remoteId: 'tx-1',
+        amount: 250,
+        note: 'súper',
+        date: DateTime.now(),
+        isPrivate: false,
+        ownerId: 'uid-1',
+        vaultId: 'vault-1',
+        accountId: 'account-1',
+        categoryId: 'category-1',
+      ),
+      ExpenseEntity(
+        id: '2',
+        remoteId: 'tx-2',
+        amount: 300,
+        note: 'cine',
+        date: DateTime.now(),
+        isPrivate: false,
+        ownerId: 'uid-1',
+        vaultId: 'vault-1',
+        accountId: 'account-1',
+        categoryId: 'category-2',
+      ),
+    ]);
+
+    final categoryBloc = CategoryBloc(
+      CategoryState(),
+      SaveCategory(categoryRepository),
+      GetCategories(categoryRepository),
+      DeleteCategory(categoryRepository),
+      UpdateCategory(categoryRepository),
+    )..add(LoadCategoriesEvent());
+    final transactionBloc = TransactionBloc(
+      createIncome: CreateIncomeUseCase(transactionRepository),
+      createExpense: CreateExpenseUseCase(transactionRepository),
+      createTransfer: CreateTransferUseCase(transactionRepository),
+      getTransactions: GetTransactionsUseCase(transactionRepository),
+      updateTransaction: UpdateTransactionUseCase(transactionRepository),
+      deleteTransaction: DeleteTransactionUseCase(transactionRepository),
+    )..add(const LoadTransactionsEvent());
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider(create: (_) => categoryBloc),
+          BlocProvider(create: (_) => transactionBloc),
+        ],
+        child: const MaterialApp(home: BudgetPage()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // El total del presupuesto es solo lo gastado en Comida (250), no 550.
+    expect(find.text('GASTADO DEL PRESUPUESTO'), findsOneWidget);
+    expect(find.text('Límite: \$1,000'), findsOneWidget);
+    expect(find.text('\$250'), findsWidgets);
+    expect(find.text('\$550'), findsNothing);
+
+    // Ocio no está presupuestada: no sale como categoría del tablero ni
+    // dispara el aviso de límite excedido.
+    expect(find.text('Comida'), findsOneWidget);
+    expect(find.text('Ocio'), findsNothing);
+    expect(find.text('¡Límite excedido!'), findsNothing);
+    expect(find.textContaining('sin presupuesto'), findsOneWidget);
   });
 }
 
