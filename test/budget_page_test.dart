@@ -91,6 +91,24 @@ void main() {
     expect(find.text('Comida'), findsOneWidget);
     expect(find.text('\$250'), findsWidgets);
     expect(tester.takeException(), isNull);
+
+    // La barra refleja la fracción consumida (250/1000 = 0.25), no el 100 %:
+    // `budgetPercent()` devuelve 0–100 y usarlo como widthFactor pintaba
+    // cualquier consumo ≥ 1 % como barra llena.
+    final bars = tester
+        .widgetList<FractionallySizedBox>(find.byType(FractionallySizedBox))
+        .toList();
+    expect(bars, isNotEmpty);
+    expect(
+      bars.any((bar) => (bar.widthFactor ?? -1) == 0.25),
+      isTrue,
+      reason: 'la barra de Comida debe ir al 25 %',
+    );
+    expect(
+      bars.every((bar) => (bar.widthFactor ?? 0) <= 1.0),
+      isTrue,
+      reason: 'ninguna barra puede pasar del 100 %',
+    );
   });
 
   testWidgets('una categoría con presupuesto 0 no cuenta ni avisa',

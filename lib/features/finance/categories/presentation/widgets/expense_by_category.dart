@@ -28,16 +28,10 @@ class ExpenseByCategory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final category = CategoryEntity(
-      name: name,
-      currentAmount: spent,
-      targetAmount: limit,
-      color: color,
-      type: type,
-      icon: icon,
-      id: '',
-      remoteId: '',
-    );
+    // `CategoryEntity.budgetPercent()` devuelve 0–100; la barra necesita una
+    // fracción 0–1. Usarla tal cual hacía que cualquier consumo ≥ 1 % pintara la
+    // barra al 100 % (se recortaba a 1.0).
+    final progress = limit <= 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
     return BlocBuilder<CategoryBloc, CategoryState>(
       builder: (context, state) {
         return Container(
@@ -146,9 +140,7 @@ class ExpenseByCategory extends StatelessWidget {
                     ),
                   ),
                   FractionallySizedBox(
-                    widthFactor: category.budgetPercent() > 1
-                        ? 1.0
-                        : category.budgetPercent(),
+                    widthFactor: progress,
                     child: Container(
                       height: 6,
                       decoration: BoxDecoration(
