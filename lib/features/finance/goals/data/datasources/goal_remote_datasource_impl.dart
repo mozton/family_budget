@@ -39,11 +39,30 @@ class GoalRemoteDatasourceImpl implements GoalRemoteDatasource {
   @override
   Future<RemoteSnapshot<GoalEntity>> fetchGoals() async {
     try {
-      final snapshot = await _goals.get();
-      final items = snapshot.docs
-          .map((doc) => GoalFirebaseMapper.fromFirebaseMap(doc.data(), doc.id))
+      // Mismas dos consultas que los movimientos, y por la misma razón: las
+      // reglas no filtran, niegan la consulta que podría devolver documentos
+      // ajenos. Si la pareja tiene una meta privada, un `get()` sin filtros
+      // falla entero (permission-denied) y no se sincroniza nada.
+      final shared = await _goals.where('isPrivate', isEqualTo: false).get();
+      final own = fallbackOwnerId.isEmpty
+          ? null
+          : await _goals
+                .where('ownerId', isEqualTo: fallbackOwnerId)
+                .get();
+
+      final documents = <String, DocumentSnapshot<Map<String, dynamic>>>{
+        for (final doc in shared.docs) doc.id: doc,
+        for (final doc in own?.docs ?? const []) doc.id: doc,
+      };
+
+      final items = documents.values
+          .map((doc) => GoalFirebaseMapper.fromFirebaseMap(doc.data()!, doc.id))
           .toList(growable: false);
-      return RemoteSnapshot(items, fromCache: snapshot.metadata.isFromCache);
+
+      final fromCache =
+          shared.metadata.isFromCache &&
+          (own == null || own.metadata.isFromCache);
+      return RemoteSnapshot(items, fromCache: fromCache);
     } catch (e) {
       debugPrint('Error al obtener las metas de Firestore: $e');
       rethrow;

@@ -5,6 +5,8 @@ import 'package:family_budget/features/finance/accounts/presentation/bloc/accoun
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
+import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc.dart';
+import 'package:family_budget/features/finance/goals/presentation/bloc/goal_event.dart';
 import 'package:family_budget/features/finance/sync/data/sync_engine.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
@@ -42,6 +44,7 @@ class _FinanceRealtimeSyncState extends State<FinanceRealtimeSync> {
   Timer? _accountsTimer;
   Timer? _categoriesTimer;
   Timer? _transactionsTimer;
+  Timer? _goalsTimer;
 
   @override
   void initState() {
@@ -66,6 +69,7 @@ class _FinanceRealtimeSyncState extends State<FinanceRealtimeSync> {
     _accountsTimer?.cancel();
     _categoriesTimer?.cancel();
     _transactionsTimer?.cancel();
+    _goalsTimer?.cancel();
     super.dispose();
   }
 
@@ -129,6 +133,34 @@ class _FinanceRealtimeSyncState extends State<FinanceRealtimeSync> {
             ),
       );
     }
+    // Metas: mismas dos consultas que los movimientos (compartidas + propias)
+    // porque una consulta sin filtros no puede demostrarle a Firestore que es
+    // segura cuando hay metas privadas.
+    final goals = vault.collection('goals');
+    _subscriptions.add(
+      goals
+          .where('isPrivate', isEqualTo: false)
+          .snapshots()
+          .listen(
+            (_) => _scheduleGoalsReload(),
+            onError: (Object error) {
+              debugPrint('Error escuchando metas compartidas: $error');
+            },
+          ),
+    );
+    if (widget.userId.isNotEmpty) {
+      _subscriptions.add(
+        goals
+            .where('ownerId', isEqualTo: widget.userId)
+            .snapshots()
+            .listen(
+              (_) => _scheduleGoalsReload(),
+              onError: (Object error) {
+                debugPrint('Error escuchando metas propias: $error');
+              },
+            ),
+      );
+    }
   }
 
   void _cancelSubscriptions() {
@@ -152,6 +184,15 @@ class _FinanceRealtimeSyncState extends State<FinanceRealtimeSync> {
     _categoriesTimer = Timer(const Duration(milliseconds: 250), () {
       if (mounted) {
         context.read<CategoryBloc>().add(LoadCategoriesEvent());
+      }
+    });
+  }
+
+  void _scheduleGoalsReload() {
+    _goalsTimer?.cancel();
+    _goalsTimer = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) {
+        context.read<GoalBloc>().add(const LoadGoalsEvent(silent: true));
       }
     });
   }

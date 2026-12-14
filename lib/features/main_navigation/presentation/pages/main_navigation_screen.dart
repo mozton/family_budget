@@ -1,9 +1,12 @@
+import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc.dart';
+import 'package:family_budget/features/finance/goals/presentation/bloc/goal_event.dart';
 import 'package:family_budget/features/finance/goals/presentation/screens/goals_screen.dart';
 
 import 'package:family_budget/features/finance/transactions/presentation/screens/home_screen.dart';
 import 'package:family_budget/features/main_navigation/presentation/pages/dashboard_page.dart';
 import 'package:family_budget/features/profile/presentation/pages/profile_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 
 class MainNavigation extends StatefulWidget {
@@ -28,6 +31,11 @@ class _MainNavigationState extends State<MainNavigation> {
     setState(() {
       _selectedIndex = index;
     });
+    // Entrar en Metas recarga en silencio: lo que haya cambiado en el otro
+    // móvil (o que no se haya visto por la sincronización) aparece al instante.
+    if (index == 2) {
+      context.read<GoalBloc>().add(const LoadGoalsEvent(silent: true));
+    }
   }
 
   @override
