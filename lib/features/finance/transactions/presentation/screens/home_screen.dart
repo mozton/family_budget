@@ -768,6 +768,20 @@ class _MonthSummaryCardState extends State<_MonthSummaryCard> {
                   ),
                 ),
               ),
+              // Aviso de que la tarjeta se alterna, discreto y junto a la
+              // fecha: solo el icono, sin texto que ensucie el diseño.
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _onlyBudget = !_onlyBudget),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Icon(
+                    Icons.swap_horiz_rounded,
+                    size: 15,
+                    color: Colors.grey[400],
+                  ),
+                ),
+              ),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -877,9 +891,7 @@ class _MonthSummaryCardState extends State<_MonthSummaryCard> {
               fontWeight: FontWeight.w600,
               color: Colors.grey[400],
             ),
-          )
-        else
-          _buildTapHint('Toca para ver el gasto total del mes'),
+          ),
       ],
     );
   }
@@ -921,34 +933,10 @@ class _MonthSummaryCardState extends State<_MonthSummaryCard> {
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        _buildTapHint('Toca para volver al presupuesto'),
       ],
     );
   }
 
-  Widget _buildTapHint(String text) {
-    return Row(
-      children: [
-        Icon(Icons.swap_horiz_rounded, size: 12, color: Colors.grey[400]),
-        const SizedBox(width: 4),
-        // Flexible: en pantallas estrechas la ayuda se recorta en vez de
-        // desbordar la fila.
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.quicksand(
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey[400],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _ProgressBar extends StatelessWidget {
