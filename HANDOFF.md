@@ -28,7 +28,7 @@ Estado del código: **estable y verificado**.
 | Comprobación | Resultado |
 |---|---|
 | `dart analyze` | **0 errores, 0 warnings** (11 avisos informativos preexistentes) |
-| `flutter test` | **97/97** en verde (25 archivos de prueba) |
+| `flutter test` | **137/137** en verde (29 archivos de prueba) |
 | Build iOS **device release** | OK · `Runner.app` **51.5 MB** (antes 745 MB) |
 | Build iOS **device debug** | 16m13s en frío · **~50 s en caliente** |
 | App instalada en iPhone 14 Pro | `nidoa 1.0.0 (1)` — bundle `familyBudget.com` |
@@ -139,6 +139,24 @@ Guardas que ya incluye (cada una evita un fallo real que nos costó un build):
    notas de revisión en inglés, metadatos y App Privacy).
 
 ---
+
+### 3.7 Monedas (DOP / USD) — hecho hasta la fase 2
+
+Detalle completo en **`docs/MONEDAS.md`**. Resumen:
+
+- `accounts.currency` (esquema **v6**): la moneda es de la cuenta; el saldo vive
+  en su moneda. Selector DOP/USD al crear y editar cuenta.
+- Tasa USD→DOP desde `open.er-api.com` con caché diaria, fallback a la última
+  conocida y tasa manual (API del repositorio lista; **falta su pantalla**).
+- Inicio (balance total, ingresos/gastos del mes y resumen presupuestado) y
+  Presupuesto convierten a DOP según la moneda de **la cuenta** de cada
+  movimiento. Sin tasa disponible, los importes USD no se suman a los totales
+  en DOP (se muestra «tasa no disponible»).
+- Pendiente para las siguientes fases: guardar moneda + tasa **en cada
+  movimiento** (v7), transferencias entre monedas, mostrarla en Movimientos,
+  y pantalla de tasa manual.
+- De paso se corrigió que editar una cuenta perdía `isSavings` (editar
+  «Ahorros» la dejaba de ser).
 
 ## 4. PENDIENTES
 

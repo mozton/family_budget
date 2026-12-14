@@ -1,4 +1,7 @@
+import 'package:family_budget/core/currency/currency.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
+import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
 import 'package:family_budget/features/finance/categories/presentation/widgets/expense_by_category.dart';
@@ -9,14 +12,36 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-class BudgetPage extends StatelessWidget {
+class BudgetPage extends StatefulWidget {
   const BudgetPage({super.key});
 
+  @override
+  State<BudgetPage> createState() => _BudgetPageState();
+}
+
+class _BudgetPageState extends State<BudgetPage> {
   // Paleta de colores "Nuestra Bóveda"
   final Color primaryPurple = const Color(0xFF9333EA);
   final Color lilaPastel = const Color(0xFFA18CD1);
   final Color rosaPastel = const Color(0xFFFBC2EB);
   final Color background = const Color(0xFFFDFBFF);
+
+  /// Tasa USD→DOP vigente (`null` mientras carga o sin red).
+  double? _usdToDop;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRate();
+  }
+
+  Future<void> _loadRate() async {
+    final rate = await context.read<ExchangeRateRepository>().usdToDop();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _usdToDop = rate?.rate);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,9 +79,25 @@ class BudgetPage extends StatelessWidget {
               (transaction) => budgetedIds.contains(transaction.categoryId),
             )
             .toList();
+        // Moneda de cada gasto según su cuenta. Sin tasa de dólares, un gasto
+        // en USD no se suma al presupuesto (mejor corto que falso).
+        final rate = _usdToDop;
+        final currencyByAccount = <String, String>{
+          for (final account in context.watch<AccountBloc>().state.accounts) ...{
+            if (account.id.isNotEmpty) account.id: account.currency,
+            if (account.remoteId.isNotEmpty) account.remoteId: account.currency,
+          },
+        };
+        double toDop(ExpenseEntity transaction) {
+          if (currencyByAccount[transaction.accountId] != Currencies.usd) {
+            return transaction.amount;
+          }
+          return rate == null ? 0 : transaction.amount * rate;
+        }
+
         final totalSpent = budgetedExpenses.fold<double>(
           0,
-          (sum, transaction) => sum + transaction.amount,
+          (sum, transaction) => sum + toDop(transaction),
         );
         double categoryTotalLimit = 0;
         for (final e in categories) {
@@ -104,8 +145,7 @@ class BudgetPage extends StatelessWidget {
                                 )
                                 .fold<double>(
                                   0,
-                                  (sum, transaction) =>
-                                      sum + transaction.amount,
+                                  (sum, transaction) => sum + toDop(transaction),
                                 );
                             final limit = category.targetAmount ?? 0;
 

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 class AccountItem extends StatelessWidget {
   final String name;
   final double amount;
+  final String currency;
   final bool isSelected;
   final IconData icon;
   final Color color;
@@ -15,6 +16,7 @@ class AccountItem extends StatelessWidget {
     super.key,
     required this.name,
     required this.amount,
+    this.currency = 'DOP',
     required this.isSelected,
     required this.icon,
     required this.color,
@@ -75,7 +77,7 @@ class AccountItem extends StatelessWidget {
             const SizedBox(height: 2), // Un pequeño espacio
             // 💡 3. Nuevo Text para el Balance
             Text(
-              "\$${NumberFormat("#,##0", "en_US").format(amount)}",
+              "$currency ${NumberFormat("#,##0", "en_US").format(amount)}",
               style: GoogleFonts.quicksand(
                 fontSize: 9, // Letra un poco más pequeña que el título
                 fontWeight: FontWeight.w700,

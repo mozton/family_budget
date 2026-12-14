@@ -4,6 +4,8 @@ import 'package:family_budget/features/auth/data/repositories/firebase_auth_repo
 import 'package:family_budget/features/auth/presentation/auth_gate.dart';
 import 'package:family_budget/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:family_budget/features/auth/presentation/bloc/auth_event.dart';
+import 'package:family_budget/features/finance/currency/data/repositories/http_exchange_rate_repository.dart';
+import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
 import 'package:family_budget/features/profile/data/repositories/firebase_account_deletion_repository.dart';
 import 'package:family_budget/features/profile/domain/repositories/account_deletion_repository.dart';
 import 'package:family_budget/features/vault/data/repositories/firebase_vault_repository.dart';
@@ -41,6 +43,8 @@ void main() async {
   // 2. INICIALIZAR APP DATABASE (Drift)
   final appDatabase = AppDatabase();
 
+  final exchangeRateRepository = HttpExchangeRateRepository();
+
   final accountDeletionRepository = FirebaseAccountDeletionRepository(
     auth: FirebaseAuth.instance,
     firestore: firestore,
@@ -55,6 +59,9 @@ void main() async {
         RepositoryProvider<AppDatabase>.value(value: appDatabase),
         RepositoryProvider<FirebaseFirestore>.value(value: firestore),
         RepositoryProvider<VaultRepository>.value(value: vaultRepository),
+        RepositoryProvider<ExchangeRateRepository>.value(
+          value: exchangeRateRepository,
+        ),
         RepositoryProvider<AccountDeletionRepository>.value(
           value: accountDeletionRepository,
         ),

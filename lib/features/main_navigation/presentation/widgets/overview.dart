@@ -172,7 +172,7 @@ class AccountsOverviewWidget extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                "\$${NumberFormat("#,##0.00", "en_US").format(account.balance)}",
+                "${account.currency} ${NumberFormat("#,##0.00", "en_US").format(account.balance)}",
                 style: GoogleFonts.quicksand(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,

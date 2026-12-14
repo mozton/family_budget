@@ -11,6 +11,9 @@ class AccountEntity {
   final AccountType type;
   final double balance;
 
+  /// Moneda de la cuenta ('DOP', 'USD'…). El saldo está en esta moneda.
+  final String currency;
+
   /// Cuenta donde aterriza el ahorro de las metas.
   final bool isSavings;
   final bool isPrivate;
@@ -32,6 +35,7 @@ class AccountEntity {
     required this.color,
     required this.type,
     required this.balance,
+    this.currency = 'DOP',
     this.isSavings = false,
     required this.isPrivate,
     required this.ownerId,

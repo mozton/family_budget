@@ -1,4 +1,13 @@
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
+import 'package:family_budget/features/finance/accounts/domain/repositories/account_repository.dart';
+import 'package:family_budget/features/finance/accounts/domain/usecases/delete_account.dart';
+import 'package:family_budget/features/finance/accounts/domain/usecases/get_accounts.dart';
+import 'package:family_budget/features/finance/accounts/domain/usecases/save_account.dart';
+import 'package:family_budget/features/finance/accounts/domain/usecases/update_account.dart';
+import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
+import 'package:family_budget/features/finance/currency/domain/entities/exchange_rate.dart';
+import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
 import 'package:family_budget/features/finance/categories/domain/repositories/category_reposiroty.dart';
 import 'package:family_budget/features/finance/categories/domain/usercases/delete_category.dart';
 import 'package:family_budget/features/finance/categories/domain/usercases/get_category.dart';
@@ -74,13 +83,24 @@ void main() {
       deleteTransaction: DeleteTransactionUseCase(transactionRepository),
     )..add(const LoadTransactionsEvent());
 
+    final accountRepository = _FakeAccountRepository();
+    final accountBloc = AccountBloc(
+      getAccountsUseCase: GetAccountsUseCase(accountRepository),
+      saveAccountUseCase: SaveAccountUseCase(accountRepository),
+      updateAccountUseCase: UpdateAccountUseCase(accountRepository),
+      deleteAccountUseCase: DeleteAccountUseCase(accountRepository),
+    );
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider(create: (_) => categoryBloc),
-          BlocProvider(create: (_) => transactionBloc),
-        ],
-        child: const MaterialApp(home: BudgetPage()),
+      RepositoryProvider<ExchangeRateRepository>.value(
+        value: _FakeExchangeRateRepository(),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => categoryBloc),
+            BlocProvider(create: (_) => transactionBloc),
+            BlocProvider(create: (_) => accountBloc),
+          ],
+          child: const MaterialApp(home: BudgetPage()),
+        ),
       ),
     );
     await tester.pump();
@@ -184,13 +204,24 @@ void main() {
       deleteTransaction: DeleteTransactionUseCase(transactionRepository),
     )..add(const LoadTransactionsEvent());
 
+    final accountRepository = _FakeAccountRepository();
+    final accountBloc = AccountBloc(
+      getAccountsUseCase: GetAccountsUseCase(accountRepository),
+      saveAccountUseCase: SaveAccountUseCase(accountRepository),
+      updateAccountUseCase: UpdateAccountUseCase(accountRepository),
+      deleteAccountUseCase: DeleteAccountUseCase(accountRepository),
+    );
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider(create: (_) => categoryBloc),
-          BlocProvider(create: (_) => transactionBloc),
-        ],
-        child: const MaterialApp(home: BudgetPage()),
+      RepositoryProvider<ExchangeRateRepository>.value(
+        value: _FakeExchangeRateRepository(),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => categoryBloc),
+            BlocProvider(create: (_) => transactionBloc),
+            BlocProvider(create: (_) => accountBloc),
+          ],
+          child: const MaterialApp(home: BudgetPage()),
+        ),
       ),
     );
     await tester.pump();
@@ -252,4 +283,31 @@ class _FakeTransactionRepository implements TransactionRepository {
 
   @override
   Future<void> update(TransactionEntity transaction) async {}
+}
+
+
+class _FakeAccountRepository implements AccountRepository {
+  @override
+  Future<List<AccountEntity>> getAccounts() async => const [];
+
+  @override
+  Future<void> saveAccount(AccountEntity account) async {}
+
+  @override
+  Future<void> updateAccount(AccountEntity account) async {}
+
+  @override
+  Future<void> deleteAccount(String id) async {}
+}
+
+class _FakeExchangeRateRepository implements ExchangeRateRepository {
+  @override
+  Future<ExchangeRate?> usdToDop({bool forceRefresh = false}) async =>
+      ExchangeRate(rate: 60, date: DateTime(2026, 12, 14), source: 'manual');
+
+  @override
+  Future<void> setManualRate(double rate) async {}
+
+  @override
+  Future<void> clearManualRate() async {}
 }

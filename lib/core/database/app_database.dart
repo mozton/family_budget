@@ -23,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   /// Borra la caché financiera local, incluida la cola de salida.
   ///
@@ -136,6 +136,11 @@ class AppDatabase extends _$AppDatabase {
         if (from >= 2) {
           await migrator.addColumn(transactions, transactions.goalRemoteId);
         }
+      }
+
+      if (from < 6) {
+        // Moneda por cuenta. Todas las cuentas existentes eran en pesos.
+        await migrator.addColumn(accounts, accounts.currency);
       }
     },
   );

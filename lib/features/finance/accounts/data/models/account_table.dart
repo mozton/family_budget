@@ -11,6 +11,10 @@ class Accounts extends Table with SyncMetadataColumns {
   IntColumn get type => integer()();
   RealColumn get balance => real().withDefault(const Constant(0.0))();
 
+  /// Moneda de la cuenta ('DOP', 'USD'...). El saldo vive en esta moneda; la
+  /// conversión a la moneda base solo se hace para mostrar y comparar.
+  TextColumn get currency => text().withDefault(const Constant('DOP'))();
+
   /// Cuenta donde aterriza el ahorro de las metas.
   ///
   /// Hoy la app limita a **una** cuenta de ahorro por bóveda (lo decide el caso

@@ -16,6 +16,7 @@ extension AccountFirebaseMapper on AccountEntity {
       'iconCode': icon.codePoint,
       'colorHex': color.toARGB32().toRadixString(16),
       'balance': balance,
+      'currency': currency,
       'type': type.name,
       'isSavings': isSavings,
       'isPrivate': isPrivate,
@@ -34,6 +35,7 @@ extension AccountFirebaseMapper on AccountEntity {
       icon: AppIcons.fromCodePoint(map['iconCode'] as int?),
       color: Color(int.parse(map['colorHex'] ?? 'FF9E9E9E', radix: 16)),
       balance: (map['balance'] ?? 0).toDouble(),
+      currency: (map['currency'] as String?) ?? 'DOP',
       type: AccountType.values.firstWhere(
         (e) => e.name == map['type'],
         orElse: () => AccountType.cash,

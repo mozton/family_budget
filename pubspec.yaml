@@ -54,6 +54,7 @@ dependencies:
   sqlite3_flutter_libs: ^0.6.0+eol
   firebase_auth: ^6.7.1
   shared_preferences: ^2.5.5
+  http: ^1.2.2
 
 dev_dependencies:
   flutter_test:

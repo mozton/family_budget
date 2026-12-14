@@ -54,6 +54,7 @@ class AccountSelector extends StatelessWidget {
               return AccountItem(
                 name: account.name,
                 amount: account.balance,
+                currency: account.currency,
                 isSelected: isSelected,
                 icon: account.icon,
                 color: account.color,

@@ -3,7 +3,9 @@ import 'package:family_budget/core/widgets/color_picker.dart';
 import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
+import 'package:family_budget/core/currency/currency.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
+import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
@@ -22,6 +24,7 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
   final TextEditingController balanceController = TextEditingController();
   Color accountColor = Colors.grey;
   AccountType selectedType = AccountType.bank;
+  String selectedCurrency = Currencies.dop;
 
   final Color primaryPurple = const Color(0xFF9333EA);
 
@@ -65,6 +68,7 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
       name: name,
       type: selectedType,
       balance: parseAmount(balanceController.text),
+      currency: selectedCurrency,
       isPrivate: false,
       ownerId: '',
       icon: getBackgroundColor(),
@@ -138,6 +142,11 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
                     accountColor,
                   ),
                 ],
+              ),
+              const SizedBox(height: 20),
+              CurrencySelector(
+                selected: selectedCurrency,
+                onChanged: (code) => setState(() => selectedCurrency = code),
               ),
               SizedBox(height: 15),
               ColorPicker(
