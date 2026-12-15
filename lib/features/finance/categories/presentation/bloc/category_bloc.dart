@@ -49,6 +49,7 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
         remoteId: newRemoteId.isNotEmpty ? newRemoteId : const Uuid().v4(),
         vaultId: newVault.isNotEmpty ? newVault : vaultId,
         ownerId: ownerId,
+        isPrivate: event.isPrivate,
       );
       await usecaseSave.saveCategory(newCategory);
       add(LoadCategoriesEvent());

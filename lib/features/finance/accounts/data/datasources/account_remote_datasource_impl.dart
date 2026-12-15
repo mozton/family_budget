@@ -39,13 +39,27 @@ class AccountRemoteDataSourceImpl implements AccountRemoteDataSource {
   @override
   Future<RemoteSnapshot<AccountEntity>> fetchAccounts() async {
     try {
-      final snapshot = await _accounts.get();
-      final items = snapshot.docs
-          .map((doc) {
-            return AccountFirebaseMapper.fromFirebaseMap(doc.data(), doc.id);
-          })
+      // Mismas dos consultas que los movimientos: las reglas no filtran, así
+      // que una consulta sin filtros falla si hay cuentas privadas ajenas.
+      final shared = await _accounts
+          .where('isPrivate', isEqualTo: false)
+          .get();
+      final own = ownerId.isEmpty
+          ? null
+          : await _accounts.where('ownerId', isEqualTo: ownerId).get();
+      final documents = <String, DocumentSnapshot<Map<String, dynamic>>>{
+        for (final doc in shared.docs) doc.id: doc,
+        for (final doc in own?.docs ?? const []) doc.id: doc,
+      };
+      final items = documents.values
+          .map(
+            (doc) => AccountFirebaseMapper.fromFirebaseMap(doc.data()!, doc.id),
+          )
           .toList(growable: false);
-      return RemoteSnapshot(items, fromCache: snapshot.metadata.isFromCache);
+      final fromCache =
+          shared.metadata.isFromCache &&
+          (own == null || own.metadata.isFromCache);
+      return RemoteSnapshot(items, fromCache: fromCache);
     } catch (e) {
       debugPrint('Error al obtener cuentas de Firestore: $e');
       throw Exception('Error de Firestore (Get): $e');

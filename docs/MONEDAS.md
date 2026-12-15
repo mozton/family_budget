@@ -90,9 +90,7 @@ del proyecto.
 ## Pendiente, por fases
 
 1. **Reportes** en dos monedas (el export CSV/PDF y reportes aún no existen).
-2. **Metas en USD y el total de Inicio**: el balance en metas del home aún no
-   separa DOP/USD (la pantalla de Metas sí lo hace).
-3. **Tasa en Movimientos**: si un movimiento en USD llegara sin tasa (fxRate 1,
+2. **Tasa en Movimientos**: si un movimiento en USD llegara sin tasa (fxRate 1,
    p. ej. creado antes de la v7 o sin red), el chip lo cuenta 1:1.
 
 ## Decisiones tomadas

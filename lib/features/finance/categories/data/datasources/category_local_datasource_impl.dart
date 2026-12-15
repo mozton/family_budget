@@ -17,12 +17,16 @@ import 'package:family_budget/features/finance/sync/data/sync_conflict_resolver.
 class CategoryLocalDataSourceImpl implements CategoryLocalDataSource {
   final AppDatabase database;
   final String vaultId;
+
+  /// Dueño de la sesión: las categorías privadas de otra persona no se ven.
+  final String userId;
   final Clock clock;
   final OutboxLocalDataSource outbox;
 
   CategoryLocalDataSourceImpl({
     required this.database,
     this.vaultId = '',
+    this.userId = '',
     this.clock = systemClock,
     OutboxLocalDataSource? outbox,
   }) : outbox =
@@ -39,9 +43,13 @@ class CategoryLocalDataSourceImpl implements CategoryLocalDataSource {
   Future<List<CategoryEntity>> getCategories() async {
     await _ensureRemoteIds();
     await _claimLegacyCategories();
-    final list = await (database.select(
-      database.categories,
-    )..where((c) => c.vaultId.equals(vaultId) & c.deletedAt.isNull())).get();
+    final list = await (database.select(database.categories)..where(
+          (c) =>
+              c.vaultId.equals(vaultId) &
+              c.deletedAt.isNull() &
+              (c.isPrivate.equals(false) | c.ownerId.equals(userId)),
+        ))
+        .get();
     return list.map((e) => e.toEntity()).toList();
   }
 

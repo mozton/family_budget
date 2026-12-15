@@ -76,28 +76,59 @@ class _FinanceRealtimeSyncState extends State<FinanceRealtimeSync> {
   void _subscribe() {
     final vault = widget.firestore.collection('vaults').doc(widget.vaultId);
 
+    // Cuentas y categorías también tienen privadas: mismas dos consultas
+    // (compartidas + propias) que los movimientos y las metas.
+    final accounts = vault.collection('accounts');
     _subscriptions.add(
-      vault
-          .collection('accounts')
+      accounts
+          .where('isPrivate', isEqualTo: false)
           .snapshots()
           .listen(
             (_) => _scheduleAccountsReload(),
             onError: (Object error) {
-              debugPrint('Error escuchando cuentas en tiempo real: $error');
+              debugPrint('Error escuchando cuentas compartidas: $error');
             },
           ),
     );
+    if (widget.userId.isNotEmpty) {
+      _subscriptions.add(
+        accounts
+            .where('ownerId', isEqualTo: widget.userId)
+            .snapshots()
+            .listen(
+              (_) => _scheduleAccountsReload(),
+              onError: (Object error) {
+                debugPrint('Error escuchando cuentas propias: $error');
+              },
+            ),
+      );
+    }
+
+    final categories = vault.collection('categories');
     _subscriptions.add(
-      vault
-          .collection('categories')
+      categories
+          .where('isPrivate', isEqualTo: false)
           .snapshots()
           .listen(
             (_) => _scheduleCategoriesReload(),
             onError: (Object error) {
-              debugPrint('Error escuchando categorías en tiempo real: $error');
+              debugPrint('Error escuchando categorías compartidas: $error');
             },
           ),
     );
+    if (widget.userId.isNotEmpty) {
+      _subscriptions.add(
+        categories
+            .where('ownerId', isEqualTo: widget.userId)
+            .snapshots()
+            .listen(
+              (_) => _scheduleCategoriesReload(),
+              onError: (Object error) {
+                debugPrint('Error escuchando categorías propias: $error');
+              },
+            ),
+      );
+    }
 
     // Las reglas solo dejan leer lo compartido y lo privado del propio usuario,
     // así que se usan las mismas dos consultas que la descarga. Una consulta

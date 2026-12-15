@@ -5,6 +5,7 @@ import 'package:family_budget/core/widgets/custom_type_selector.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/generic_button.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
+import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -260,6 +261,12 @@ class _NewCategoryScreenState extends State<NewCategoryScreen> {
                       });
                     },
                   ),
+                  const SizedBox(height: 20),
+                  PrivateToggle(
+                    isPrivate: isPrivate,
+                    onPrivateChanged: (value) =>
+                        setState(() => isPrivate = value),
+                  ),
                   const SizedBox(height: 30),
 
                   // _buildSubmitButton(),
@@ -289,6 +296,7 @@ class _NewCategoryScreenState extends State<NewCategoryScreen> {
                         remoteId: uuid,
                         vaultId: '',
                         targetAmount: parseAmount(limitController.text),
+                        isPrivate: isPrivate,
                       );
                       context.read<CategoryBloc>().add(newCategory);
 

@@ -27,7 +27,7 @@ Estado del código: **estable y verificado**.
 | Comprobación | Resultado |
 |---|---|
 | `dart analyze` | **0 errores, 0 warnings** (11 avisos informativos preexistentes) |
-| `flutter test` | **151/151** en verde (33 archivos de prueba) |
+| `flutter test` | **154/154** en verde (34 archivos de prueba) |
 | Build iOS **device release** | OK · `Runner.app` **51.5 MB** (antes 745 MB) |
 | Build iOS **device debug** | 16m13s en frío · **~50 s en caliente** |
 | App instalada en iPhone 14 Pro | `nidoa 1.0.0 (1)` — bundle `familyBudget.com` |
@@ -160,6 +160,8 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   recibir» editable cuando las cuentas son de monedas distintas.
 - **Perfil → Tasa del dólar**: pantalla para ver la tasa vigente, actualizarla,
   fijar una manual y volver a la de la API.
+- **Privacidad de cuentas y categorías (Fase 5B)**: `isPrivate` funciona
+  igual que en los movimientos, con reglas desplegadas el 2026-12-15.
 - **v9 (fase 5)**: `goals.currency`; una cuenta de ahorro por moneda
   («Ahorros» / «Ahorros USD»); aportes y retiros exigen cuentas de la moneda de
   la meta. El chip de resumen de Movimientos muestra el equivalente en DOP, y
@@ -183,16 +185,21 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
    Falta además: añadir las 8 variables `FIREBASE_*` al workflow, quitar
    *Archive – macOS* y activar el número de build automático (Apple rechaza
    repetir `1.0.0 (N)`).
-3. **Monedas — siguiente** (ver `docs/MONEDAS.md`): reportes en dos monedas;
-   el total de metas de **Inicio** aún no separa DOP/USD (la pantalla de Metas
-   sí); un movimiento en USD sin tasa (`fxRate` 1, anterior a v7) se cuenta 1:1
-   en el chip de resumen de Movimientos.
+3. **Monedas — siguiente** (ver `docs/MONEDAS.md`): reportes en dos monedas; un
+   movimiento en USD sin tasa (`fxRate` 1, anterior a v7) se cuenta 1:1 en el
+   chip de resumen de Movimientos.
 4. **App Store** (ver `docs/APP_STORE.md`): publicar la política (GitHub Pages),
    cuenta demo, capturas, DSA (estado de comerciante), metadatos, y comprobar
    si el build llegó a revisión. TestFlight interno: los probadores son usuarios
    del equipo; las reglas de Firestore de `goals` ya están desplegadas.
-5. **Fase 5B** pendiente: privacidad de cuentas y categorías, reportes /
-   exportación CSV-PDF, overview real, Google Sign-In.
+5. **Fase 5B** — privacidad de cuentas y categorías ✅ hecha el 2026-12-15:
+   reglas de Firestore por documento (privada = solo quien la creó), consultas
+   compartidas + propias en descarga y tiempo real, filtro local por dueño y
+   toggle "privada" en los formularios de cuenta y categoría. **Reglas
+   desplegadas.** Los móviles con builds anteriores a este cambio dejarán de
+   sincronizar cuentas si alguien crea una privada: actualiza ambos.
+   Pendiente de 5B: reportes / exportación CSV-PDF, overview real y Google
+   Sign-In.
 6. **Fase 6**: recalcular saldos y acumulados desde las transacciones.
 7. **Higiene**: mover el tag `v1.0.0` (está varios commits atrás) o crear
    `v1.0.1` antes del próximo release; probar en el teléfono los arreglos de

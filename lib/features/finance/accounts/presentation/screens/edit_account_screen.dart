@@ -4,6 +4,7 @@ import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
 import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
+import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
 import 'package:family_budget/features/finance/accounts/presentation/widgets/widget_type_option.dart';
 import 'package:flutter/material.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
@@ -27,12 +28,14 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
   Color? _color;
   late AccountType _currentSelectedType;
   late String _currency;
+  late bool _isPrivate;
 
   @override
   void initState() {
     super.initState();
     _currentSelectedType = widget.account.type;
     _currency = widget.account.currency;
+    _isPrivate = widget.account.isPrivate;
     _nameController = TextEditingController(text: widget.account.name);
     _balanceController = TextEditingController(
       text: widget.account.balance.toString(),
@@ -132,7 +135,13 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                       decimal: true,
                     ),
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 15),
+                  PrivateToggle(
+                    isPrivate: _isPrivate,
+                    onPrivateChanged: (value) =>
+                        setState(() => _isPrivate = value),
+                  ),
+                  const SizedBox(height: 15),
                   SizedBox(
                     width: double.infinity,
                     height: 60,
@@ -161,7 +170,7 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                           // Se conservan las marcas de la cuenta: sin esto,
                           // editar «Ahorros» la dejaría de serlo.
                           isSavings: widget.account.isSavings,
-                          isPrivate: widget.account.isPrivate,
+                          isPrivate: _isPrivate,
                           ownerId: widget.account.ownerId,
                           vaultId: widget.account.vaultId,
                         );

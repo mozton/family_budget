@@ -17,12 +17,16 @@ import 'package:family_budget/features/finance/sync/data/sync_conflict_resolver.
 class AccountLocalDataSourceImpl implements AccountLocalDataSource {
   final AppDatabase database;
   final String vaultId;
+
+  /// Dueño de la sesión: las cuentas privadas de otra persona no se muestran.
+  final String userId;
   final Clock clock;
   final OutboxLocalDataSource outbox;
 
   AccountLocalDataSourceImpl({
     required this.database,
     this.vaultId = '',
+    this.userId = '',
     this.clock = systemClock,
     OutboxLocalDataSource? outbox,
   }) : outbox =
@@ -91,15 +95,23 @@ class AccountLocalDataSourceImpl implements AccountLocalDataSource {
   Future<List<AccountEntity>> getAccounts() async {
     await _ensureRemoteIds();
     await _claimLegacyAccounts();
-    final accountList = await (database.select(
-      database.accounts,
-    )..where((a) => a.vaultId.equals(vaultId) & a.deletedAt.isNull())).get();
+    final accountList = await (database.select(database.accounts)..where(
+          (a) =>
+              a.vaultId.equals(vaultId) &
+              a.deletedAt.isNull() &
+              (a.isPrivate.equals(false) | a.ownerId.equals(userId)),
+        ))
+        .get();
     return accountList.map((e) => e.toEntity()).toList();
   }
 
   Stream<List<AccountEntity>> watchAccounts() {
-    return (database.select(database.accounts)
-          ..where((a) => a.vaultId.equals(vaultId) & a.deletedAt.isNull()))
+    return (database.select(database.accounts)..where(
+          (a) =>
+              a.vaultId.equals(vaultId) &
+              a.deletedAt.isNull() &
+              (a.isPrivate.equals(false) | a.ownerId.equals(userId)),
+        ))
         .watch()
         .map((list) => list.map((e) => e.toEntity()).toList());
   }

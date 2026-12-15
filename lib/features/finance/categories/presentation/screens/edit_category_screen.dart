@@ -6,6 +6,7 @@ import 'package:family_budget/features/finance/transactions/presentation/widgets
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
+import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -191,6 +192,7 @@ class _EditCategoryScreenState extends State<EditCategoryScreen> {
     colorSelected = category.color ?? colors.first;
     typeSelected = category.type?.name ?? 'expense';
     selectedIcon = category.icon;
+    isPrivate = category.isPrivate;
   }
 
   @override
@@ -273,6 +275,12 @@ class _EditCategoryScreenState extends State<EditCategoryScreen> {
                       });
                     },
                   ),
+                  const SizedBox(height: 20),
+                  PrivateToggle(
+                    isPrivate: isPrivate,
+                    onPrivateChanged: (value) =>
+                        setState(() => isPrivate = value),
+                  ),
                   const SizedBox(height: 30),
 
                   AnimatedGenericButton(
@@ -303,7 +311,7 @@ class _EditCategoryScreenState extends State<EditCategoryScreen> {
                         ),
                         currentAmount: category.currentAmount,
                         targetAmount: parseAmount(limitController.text),
-                        isPrivate: category.isPrivate,
+                        isPrivate: isPrivate,
                         ownerId: category.ownerId,
                         remoteId: category.remoteId,
                         vaultId: category.vaultId,

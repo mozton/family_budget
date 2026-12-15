@@ -12,6 +12,7 @@ class CreateCategory extends CategoryEvent {
   final double targetAmount;
   final String remoteId;
   final String vaultId;
+  final bool isPrivate;
 
   CreateCategory({
     required this.name,
@@ -22,6 +23,7 @@ class CreateCategory extends CategoryEvent {
     required this.targetAmount,
     required this.remoteId,
     required this.vaultId,
+    this.isPrivate = false,
   });
 }
 

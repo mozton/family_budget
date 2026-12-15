@@ -39,13 +39,31 @@ class CategoryRemoteDatasourceImpl implements CategoryRemoteDatasource {
   @override
   Future<RemoteSnapshot<CategoryEntity>> fetchCategories() async {
     try {
-      final snapshot = await _categories.get();
-      final items = snapshot.docs
-          .map((doc) {
-            return CategoryFirebaseMapper.fromFirebaseMap(doc.data(), doc.id);
-          })
+      // Dos consultas (compartidas + propias), igual que cuentas y movimientos.
+      final shared = await _categories
+          .where('isPrivate', isEqualTo: false)
+          .get();
+      final own = fallbackOwnerId.isEmpty
+          ? null
+          : await _categories
+                .where('ownerId', isEqualTo: fallbackOwnerId)
+                .get();
+      final documents = <String, DocumentSnapshot<Map<String, dynamic>>>{
+        for (final doc in shared.docs) doc.id: doc,
+        for (final doc in own?.docs ?? const []) doc.id: doc,
+      };
+      final items = documents.values
+          .map(
+            (doc) => CategoryFirebaseMapper.fromFirebaseMap(
+              doc.data()!,
+              doc.id,
+            ),
+          )
           .toList(growable: false);
-      return RemoteSnapshot(items, fromCache: snapshot.metadata.isFromCache);
+      final fromCache =
+          shared.metadata.isFromCache &&
+          (own == null || own.metadata.isFromCache);
+      return RemoteSnapshot(items, fromCache: fromCache);
     } catch (e) {
       debugPrint('Error al obtener categorías de Firestore: $e');
       throw Exception('Error de Firestore (Get): $e');

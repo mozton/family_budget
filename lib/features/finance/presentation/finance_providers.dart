@@ -115,6 +115,7 @@ class _FinanceProvidersState extends State<FinanceProviders> {
     final categoryLocal = CategoryLocalDataSourceImpl(
       database: database,
       vaultId: vault.id,
+      userId: user.uid,
       outbox: outbox,
     );
     final categoryRemote = CategoryRemoteDatasourceImpl(
@@ -126,6 +127,7 @@ class _FinanceProvidersState extends State<FinanceProviders> {
     final accountLocal = AccountLocalDataSourceImpl(
       database: database,
       vaultId: vault.id,
+      userId: user.uid,
       outbox: outbox,
     );
     final accountRemote = AccountRemoteDataSourceImpl(
