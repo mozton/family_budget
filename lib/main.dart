@@ -16,8 +16,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:family_budget/core/database/app_database.dart';
+import 'package:family_budget/core/settings/app_settings.dart';
 
 void main() async {
   // 1. Asegurar que los bindings de Flutter estén listos
@@ -33,6 +35,9 @@ void main() async {
 
   // 2. Cargar variables de entorno desde el archivo .env
   await dotenv.load(fileName: '.env');
+
+  // Preferencias del dispositivo (idioma y moneda principal).
+  await AppSettings.instance.load();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
@@ -80,10 +85,23 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'nidoa',
-      home: const AuthGate(),
+    // Se reconstruye al cambiar idioma/moneda desde Perfil.
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'nidoa',
+          locale: AppSettings.instance.locale,
+          supportedLocales: const [Locale('es'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: const AuthGate(),
+        );
+      },
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
 import 'package:family_budget/core/currency/currency.dart';
+import 'package:family_budget/core/settings/app_settings.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
 import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
@@ -186,6 +187,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final weekDays = _buildWeekDays(transactions, now);
     final recentTransactions = transactions.take(5).toList();
 
+    // Moneda principal (Perfil → Configuraciones de cuenta): los totales se
+    // muestran en esa moneda; los datos siguen guardados en DOP.
+    final primaryUsd =
+        AppSettings.instance.primaryCurrency == 'USD' &&
+        usdRate != null &&
+        usdRate > 0;
+    final displayCurrency = primaryUsd ? 'USD' : 'DOP';
+    double toPrimary(double dop) => primaryUsd ? dop / usdRate : dop;
+
     return Scaffold(
       backgroundColor: _background,
       body: SafeArea(
@@ -213,12 +223,27 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 24),
               _buildMonthSummaryCard(
-                totalSpent: monthlyExpense,
-                budgetedSpent: budgetedExpense,
-                budget: monthlyBudget,
-                allSlices: expenseSlices,
-                budgetSlices: budgetExpenseSlices,
+                totalSpent: toPrimary(monthlyExpense),
+                budgetedSpent: toPrimary(budgetedExpense),
+                budget: toPrimary(monthlyBudget),
+                allSlices: [
+                  for (final slice in expenseSlices)
+                    _ExpenseSlice(
+                      name: slice.name,
+                      value: toPrimary(slice.value),
+                      color: slice.color,
+                    ),
+                ],
+                budgetSlices: [
+                  for (final slice in budgetExpenseSlices)
+                    _ExpenseSlice(
+                      name: slice.name,
+                      value: toPrimary(slice.value),
+                      color: slice.color,
+                    ),
+                ],
                 now: now,
+                currency: displayCurrency,
               ),
               const SizedBox(height: 20),
               _buildWeekCard(weekDays),
@@ -311,6 +336,14 @@ class _HomeScreenState extends State<HomeScreen> {
     double usdBalance = 0,
     double? usdRate,
   }) {
+    final primaryUsd =
+        AppSettings.instance.primaryCurrency == 'USD' &&
+        usdRate != null &&
+        usdRate > 0;
+    final displayCurrency = primaryUsd ? 'USD' : 'DOP';
+    final mainBalance = primaryUsd ? balance / usdRate : balance;
+    double toPrimary(double dop) => primaryUsd ? dop / usdRate : dop;
+
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -369,7 +402,7 @@ class _HomeScreenState extends State<HomeScreen> {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              'DOP ${_money(balance)}',
+              '$displayCurrency ${_money(mainBalance)}',
               style: GoogleFonts.quicksand(
                 fontSize: 34,
                 fontWeight: FontWeight.bold,
@@ -378,7 +411,17 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          if (usdBalance > 0) ...[
+          if (primaryUsd) ...[
+            const SizedBox(height: 4),
+            Text(
+              'DOP ${_money(balance)}',
+              style: GoogleFonts.quicksand(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
+          ] else if (usdBalance > 0) ...[
             const SizedBox(height: 4),
             Text(
               usdRate == null
@@ -398,7 +441,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: _BalanceMiniStat(
                   label: 'Ingresos del mes',
-                  amount: monthlyIncome,
+                  amount: toPrimary(monthlyIncome),
+                  currency: displayCurrency,
                   icon: TablerIcons.trending_up,
                 ),
               ),
@@ -406,7 +450,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: _BalanceMiniStat(
                   label: 'Gastos del mes',
-                  amount: monthlyExpense,
+                  amount: toPrimary(monthlyExpense),
+                  currency: displayCurrency,
                   icon: TablerIcons.trending_down,
                 ),
               ),
@@ -424,6 +469,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required List<_ExpenseSlice> allSlices,
     required List<_ExpenseSlice> budgetSlices,
     required DateTime now,
+    required String currency,
   }) {
     return _MonthSummaryCard(
       totalSpent: totalSpent,
@@ -432,6 +478,7 @@ class _HomeScreenState extends State<HomeScreen> {
       allSlices: allSlices,
       budgetSlices: budgetSlices,
       now: now,
+      currency: currency,
     );
   }
 
@@ -439,6 +486,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final weekIncome = days.fold<double>(0, (sum, day) => sum + day.income);
     final weekExpense = days.fold<double>(0, (sum, day) => sum + day.expense);
     final hasData = weekIncome > 0 || weekExpense > 0;
+    final usdRate = _usdToDop;
+    final primaryUsd =
+        AppSettings.instance.primaryCurrency == 'USD' &&
+        usdRate != null &&
+        usdRate > 0;
+    final displayCurrency = primaryUsd ? 'USD' : 'DOP';
+    double toPrimary(double dop) => primaryUsd ? dop / usdRate : dop;
 
     return _SectionCard(
       child: Column(
@@ -488,7 +542,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: _WeekTotal(
                   label: 'Ingresos',
-                  amount: weekIncome,
+                  amount: toPrimary(weekIncome),
+                  currency: displayCurrency,
                   color: _incomeGreen,
                 ),
               ),
@@ -496,7 +551,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: _WeekTotal(
                   label: 'Gastos',
-                  amount: weekExpense,
+                  amount: toPrimary(weekExpense),
+                  currency: displayCurrency,
                   color: _expenseRed,
                 ),
               ),
@@ -661,11 +717,13 @@ class _BalanceMiniStat extends StatelessWidget {
   final String label;
   final double amount;
   final IconData icon;
+  final String currency;
 
   const _BalanceMiniStat({
     required this.label,
     required this.amount,
     required this.icon,
+    this.currency = 'DOP',
   });
 
   @override
@@ -695,7 +753,7 @@ class _BalanceMiniStat extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'DOP ${_money(amount)}',
+                  '$currency ${_money(amount)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.quicksand(
@@ -801,6 +859,7 @@ class _MonthSummaryCard extends StatefulWidget {
   final List<_ExpenseSlice> allSlices;
   final List<_ExpenseSlice> budgetSlices;
   final DateTime now;
+  final String currency;
 
   const _MonthSummaryCard({
     required this.totalSpent,
@@ -809,6 +868,7 @@ class _MonthSummaryCard extends StatefulWidget {
     required this.allSlices,
     required this.budgetSlices,
     required this.now,
+    this.currency = 'DOP',
   });
 
   @override
@@ -882,7 +942,7 @@ class _MonthSummaryCardState extends State<_MonthSummaryCard> {
           if (slices.isEmpty)
             Row(
               children: [
-                const _DonutChart(slices: [], total: 0, size: 118),
+                _DonutChart(slices: const [], total: 0, size: 118, currency: widget.currency),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(
@@ -903,7 +963,12 @@ class _MonthSummaryCardState extends State<_MonthSummaryCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _DonutChart(slices: slices, total: shownTotal, size: 118),
+                _DonutChart(
+                  slices: slices,
+                  total: shownTotal,
+                  size: 118,
+                  currency: widget.currency,
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -945,7 +1010,7 @@ class _MonthSummaryCardState extends State<_MonthSummaryCard> {
               ),
             ),
             Text(
-              'DOP ${_money(widget.budgetedSpent)} / '
+              '${widget.currency} ${_money(widget.budgetedSpent)} / '
               '${widget.budget > 0 ? _money(widget.budget) : '—'}',
               style: GoogleFonts.quicksand(
                 fontSize: 10,
@@ -987,7 +1052,7 @@ class _MonthSummaryCardState extends State<_MonthSummaryCard> {
               ),
             ),
             Text(
-              'DOP ${_money(widget.totalSpent)}',
+              '${widget.currency} ${_money(widget.totalSpent)}',
               style: GoogleFonts.quicksand(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
@@ -1054,11 +1119,13 @@ class _WeekTotal extends StatelessWidget {
   final String label;
   final double amount;
   final Color color;
+  final String currency;
 
   const _WeekTotal({
     required this.label,
     required this.amount,
     required this.color,
+    this.currency = 'DOP',
   });
 
   @override
@@ -1081,7 +1148,7 @@ class _WeekTotal extends StatelessWidget {
             ),
           ),
           Text(
-            'DOP ${_money(amount)}',
+            '$currency ${_money(amount)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.quicksand(
@@ -1136,11 +1203,13 @@ class _DonutChart extends StatelessWidget {
   final List<_ExpenseSlice> slices;
   final double total;
   final double size;
+  final String currency;
 
   const _DonutChart({
     required this.slices,
     required this.total,
     required this.size,
+    this.currency = 'DOP',
   });
 
   @override
@@ -1159,7 +1228,7 @@ class _DonutChart extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'DOP',
+                currency,
                 style: GoogleFonts.quicksand(
                   fontSize: 8,
                   fontWeight: FontWeight.bold,

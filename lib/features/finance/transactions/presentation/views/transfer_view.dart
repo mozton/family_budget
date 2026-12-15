@@ -14,6 +14,7 @@ import 'package:family_budget/features/finance/transactions/presentation/bloc/tr
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_state.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/generic_button.dart';
 import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
+import 'package:family_budget/core/settings/app_settings.dart';
 import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
 import 'package:family_budget/features/finance/transactions/domain/voice/voice_parser.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/voice_entry.dart';
@@ -56,6 +57,9 @@ class _TransferViewState extends State<TransferView> {
   @override
   void initState() {
     super.initState();
+    // Moneda principal de Perfil como valor por defecto.
+    fromCurrency = AppSettings.instance.primaryCurrency;
+    toCurrency = AppSettings.instance.primaryCurrency;
     amountController.addListener(_updateSuggestedToAmount);
     context.read<ExchangeRateRepository>().usdToDop().then((rate) {
       if (!mounted) return;
@@ -222,8 +226,8 @@ class _TransferViewState extends State<TransferView> {
       isPrivate = false;
       fromAccount = null;
       toAccount = null;
-      fromCurrency = Currencies.dop;
-      toCurrency = Currencies.dop;
+      fromCurrency = AppSettings.instance.primaryCurrency;
+      toCurrency = AppSettings.instance.primaryCurrency;
       _lastSuggestedToAmount = null;
       FocusScope.of(context).unfocus();
     });

@@ -1,4 +1,6 @@
 import 'package:family_budget/core/database/app_database.dart';
+import 'package:family_budget/core/l10n/l10n.dart';
+import 'package:family_budget/core/settings/app_settings.dart';
 import 'package:family_budget/core/settings/voice_settings.dart';
 import 'package:family_budget/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:family_budget/features/auth/presentation/bloc/auth_event.dart';
@@ -32,9 +34,9 @@ class ProfileScreen extends StatelessWidget {
     final user = authState.user;
     final displayName = user?.displayName?.trim();
     final name = displayName == null || displayName.isEmpty
-        ? 'Mi cuenta'
+        ? L10n.t('Mi cuenta')
         : displayName;
-    final email = user?.email ?? 'Sesión activa';
+    final email = user?.email ?? L10n.t('Sesión activa');
     final photoUrl = user?.photoUrl;
     final vault = context.watch<VaultBloc>().state.activeVault;
 
@@ -98,15 +100,15 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _buildStatCard(
-                      "BÓVEDA",
-                      vault?.name ?? "Sin bóveda",
+                      L10n.t("BÓVEDA"),
+                      vault?.name ?? L10n.t("Sin bóveda"),
                       Colors.purple[600]!,
                     ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: _buildStatCard(
-                      "MIEMBROS",
+                      L10n.t("MIEMBROS"),
                       (vault?.memberCount ?? 1).toString(),
                       Colors.green[500]!,
                     ),
@@ -121,7 +123,13 @@ class ProfileScreen extends StatelessWidget {
                 const SizedBox(height: 20),
                 SyncStatusCard(engine: _syncEngine(context)!),
               ],
-              const SizedBox(height: 40),
+              const SizedBox(height: 32),
+              _sectionTitle(L10n.t('Configuraciones de cuenta')),
+              const SizedBox(height: 10),
+              _buildLanguageTile(context),
+              const SizedBox(height: 12),
+              _buildPrimaryCurrencyTile(context),
+              const SizedBox(height: 12),
               const _VoiceAutoSaveTile(),
               const SizedBox(height: 12),
               _buildExchangeRateTile(context),
@@ -145,7 +153,7 @@ class ProfileScreen extends StatelessWidget {
                       Icon(TablerIcons.restore, size: 24, color: Colors.black),
                       const SizedBox(width: 12),
                       Text(
-                        "Limpiar caché local",
+                        L10n.t("Limpiar caché local"),
                         style: GoogleFonts.quicksand(
                           fontWeight: FontWeight.bold,
                           color: Colors.black,
@@ -170,7 +178,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   child: Center(
                     child: Text(
-                      "Cerrar Sesión",
+                      L10n.t("Cerrar Sesión"),
                       style: GoogleFonts.quicksand(
                         fontWeight: FontWeight.bold,
                         color: Colors.red[500],
@@ -185,7 +193,7 @@ class ProfileScreen extends StatelessWidget {
               TextButton(
                 onPressed: () => DeleteAccountDialog.show(context),
                 child: Text(
-                  "Eliminar mi cuenta",
+                  L10n.t("Eliminar mi cuenta"),
                   style: GoogleFonts.quicksand(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -204,6 +212,135 @@ class ProfileScreen extends StatelessWidget {
   /// Motor de sincronización del vault activo, si está disponible.
   SyncEngine? _syncEngine(BuildContext context) =>
       SyncStatusCard.maybeEngineOf(context);
+
+  Widget _sectionTitle(String text) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        text,
+        style: GoogleFonts.quicksand(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: Colors.grey[500],
+          letterSpacing: 1.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingTile({
+    required IconData icon,
+    required String title,
+    required String value,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFF3F4F6)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: const Color(0xFF7C3AED)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: GoogleFonts.quicksand(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: const Color(0xFF1F2937),
+                ),
+              ),
+            ),
+            Text(
+              value,
+              style: GoogleFonts.quicksand(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey[500],
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: Colors.grey,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLanguageTile(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        final current = AppSettings.instance.localeCode == 'en'
+            ? 'English'
+            : 'Español';
+        return _buildSettingTile(
+          icon: TablerIcons.language,
+          title: L10n.t('Idioma'),
+          value: current,
+          onTap: () => _pickLanguage(context),
+        );
+      },
+    );
+  }
+
+  Widget _buildPrimaryCurrencyTile(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        return _buildSettingTile(
+          icon: TablerIcons.coin,
+          title: L10n.t('Moneda principal'),
+          value: AppSettings.instance.primaryCurrency,
+          onTap: () => _pickPrimaryCurrency(context),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickLanguage(BuildContext context) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _OptionSheet(
+        title: L10n.t('Idioma'),
+        selected: AppSettings.instance.localeCode,
+        options: const [('es', 'Español'), ('en', 'English')],
+      ),
+    );
+    if (selected != null && selected != AppSettings.instance.localeCode) {
+      await AppSettings.instance.setLocaleCode(selected);
+    }
+  }
+
+  Future<void> _pickPrimaryCurrency(BuildContext context) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _OptionSheet(
+        title: L10n.t('Moneda principal'),
+        selected: AppSettings.instance.primaryCurrency,
+        options: [
+          ('DOP', L10n.t('Peso dominicano (DOP)')),
+          ('USD', L10n.t('Dólar estadounidense (USD)')),
+        ],
+      ),
+    );
+    if (selected != null) {
+      await AppSettings.instance.setPrimaryCurrency(selected);
+    }
+  }
 
   /// Ajuste de la tasa USD→DOP (ver la vigente y fijarla a mano).
   Widget _buildExchangeRateTile(BuildContext context) {
@@ -303,7 +440,7 @@ class ProfileScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
           ),
           title: Text(
-            '¿Limpiar la caché local?',
+            L10n.t('¿Limpiar la caché local?'),
             style: GoogleFonts.quicksand(fontWeight: FontWeight.bold),
           ),
           content: Text(
@@ -321,14 +458,14 @@ class ProfileScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancelar'),
+              child: Text(L10n.t('Cancelar')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFFEF4444),
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Limpiar'),
+              child: Text(L10n.t('Limpiar')),
             ),
           ],
         );
@@ -347,9 +484,9 @@ class ProfileScreen extends StatelessWidget {
     context.read<CategoryBloc>().add(LoadCategoriesEvent());
     context.read<TransactionBloc>().add(const LoadTransactionsEvent());
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Caché local limpiada. Recargando desde Firestore...'),
-        backgroundColor: Color(0xFF10B981),
+      SnackBar(
+        content: Text(L10n.t('Caché local limpiada. Recargando desde Firestore...')),
+        backgroundColor: const Color(0xFF10B981),
       ),
     );
   }
@@ -378,7 +515,7 @@ class ProfileScreen extends StatelessWidget {
               const Icon(TablerIcons.users, size: 18, color: Color(0xFF9333EA)),
               const SizedBox(width: 8),
               Text(
-                'CÓDIGO DE INVITACIÓN',
+                L10n.t('CÓDIGO DE INVITACIÓN'),
                 style: GoogleFonts.quicksand(
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
@@ -394,9 +531,9 @@ class ProfileScreen extends StatelessWidget {
                   );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Código copiado'),
-                        backgroundColor: Color(0xFF10B981),
+                      SnackBar(
+                        content: Text(L10n.t('Código copiado')),
+                        backgroundColor: const Color(0xFF10B981),
                       ),
                     );
                   }
@@ -421,7 +558,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Comparte este código con tu pareja para que se una a "${vault.name}".',
+            '${L10n.t('Comparte este código con tu pareja para que se una a')} "${vault.name}".',
             style: GoogleFonts.quicksand(
               fontSize: 10,
               fontWeight: FontWeight.w600,
@@ -531,7 +668,7 @@ class _VoiceAutoSaveTileState extends State<_VoiceAutoSaveTile> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Guardar por voz sin confirmar',
+                  L10n.t('Guardar por voz sin confirmar'),
                   style: GoogleFonts.quicksand(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
@@ -540,8 +677,10 @@ class _VoiceAutoSaveTileState extends State<_VoiceAutoSaveTile> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Si la frase es clara, se guarda directo. Siempre puedes '
-                  'deshacer.',
+                  L10n.t(
+                    'Si la frase es clara, se guarda directo. Siempre puedes '
+                    'deshacer.',
+                  ),
                   style: GoogleFonts.quicksand(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
@@ -557,6 +696,89 @@ class _VoiceAutoSaveTileState extends State<_VoiceAutoSaveTile> {
             activeThumbColor: const Color(0xFF9333EA),
             onChanged: _loading ? null : _toggle,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Hoja de opciones con check para elegir idioma o moneda principal.
+class _OptionSheet extends StatelessWidget {
+  final String title;
+  final List<(String, String)> options;
+  final String selected;
+
+  const _OptionSheet({
+    required this.title,
+    required this.options,
+    required this.selected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+      decoration: const BoxDecoration(
+        color: Color(0xFFFDFBFF),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            style: GoogleFonts.quicksand(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF1F2937),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final option in options)
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).pop(option.$1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      option.$1 == selected
+                          ? TablerIcons.circle_check
+                          : TablerIcons.circle,
+                      size: 20,
+                      color: option.$1 == selected
+                          ? const Color(0xFF9333EA)
+                          : Colors.grey[400],
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      option.$2,
+                      style: GoogleFonts.quicksand(
+                        fontSize: 14,
+                        fontWeight: option.$1 == selected
+                            ? FontWeight.bold
+                            : FontWeight.w600,
+                        color: const Color(0xFF1F2937),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );

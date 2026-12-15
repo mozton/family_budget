@@ -1,3 +1,4 @@
+import 'package:family_budget/core/l10n/l10n.dart';
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc.dart';
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_event.dart';
 import 'package:family_budget/features/finance/goals/presentation/screens/goals_screen.dart';
@@ -71,11 +72,11 @@ class _MainNavigationState extends State<MainNavigation> {
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: <Widget>[
-            _buildNavItem(TablerIcons.home, "Inicio", 0),
-            _buildNavItem(TablerIcons.list, "Movimientos", 1),
+            _buildNavItem(TablerIcons.home, L10n.t("Inicio"), 0),
+            _buildNavItem(TablerIcons.list, L10n.t("Movimientos"), 1),
             const SizedBox(width: 40),
-            _buildNavItem(TablerIcons.clock, "Metas", 2),
-            _buildNavItem(TablerIcons.user, "Perfil", 3),
+            _buildNavItem(TablerIcons.clock, L10n.t("Metas"), 2),
+            _buildNavItem(TablerIcons.user, L10n.t("Perfil"), 3),
           ],
         ),
       ),

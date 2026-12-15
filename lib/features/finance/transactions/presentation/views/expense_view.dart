@@ -13,6 +13,7 @@ import 'package:family_budget/features/finance/categories/presentation/bloc/cate
 import 'package:family_budget/features/finance/categories/presentation/utils/categories_dialogs.dart';
 import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';
 import 'package:family_budget/core/currency/currency.dart';
+import 'package:family_budget/core/settings/app_settings.dart';
 import 'package:family_budget/core/settings/voice_settings.dart';
 import 'package:family_budget/features/finance/transactions/domain/voice/voice_parser.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/voice_entry.dart';
@@ -41,6 +42,13 @@ class _ExpenseViewState extends State<ExpenseView> {
   DateTime dateTime = DateTime.now();
   bool isPrivate = false;
   String currency = Currencies.dop;
+
+  @override
+  void initState() {
+    super.initState();
+    // Moneda principal de Perfil como valor por defecto del formulario.
+    currency = AppSettings.instance.primaryCurrency;
+  }
 
   AccountEntity? selectedAccount;
   CategoryEntity? selectedCategory;
@@ -163,7 +171,7 @@ class _ExpenseViewState extends State<ExpenseView> {
       amountController.clear();
       noteController.clear();
       isPrivate = false;
-      currency = Currencies.dop;
+      currency = AppSettings.instance.primaryCurrency;
       selectedAccount = null;
       selectedCategory = null;
       FocusScope.of(context).unfocus();
