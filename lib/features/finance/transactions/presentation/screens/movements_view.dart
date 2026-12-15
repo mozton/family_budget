@@ -326,6 +326,7 @@ class _TransactionTile extends StatelessWidget {
         date: DateFormat('yyyy-MM-dd').format(transaction.date),
         user: data.subtitle,
         amount: NumberFormat('#,##0.00', 'en_US').format(transaction.amount),
+        currency: transaction.currency,
         amountColor: data.color,
         isPrivate: transaction.isPrivate,
         icon: data.icon,

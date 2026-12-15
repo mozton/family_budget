@@ -10,6 +10,7 @@ class TransactionItem extends StatelessWidget {
   final String date;
   final String user;
   final String amount;
+  final String currency;
   final Color amountColor;
   final bool isPrivate;
 
@@ -22,6 +23,7 @@ class TransactionItem extends StatelessWidget {
     required this.date,
     required this.user,
     required this.amount,
+    this.currency = 'DOP',
     required this.amountColor,
     required this.isPrivate,
   });
@@ -79,7 +81,7 @@ class TransactionItem extends StatelessWidget {
             ),
           ),
           Text(
-            "DOP $amount",
+            "$currency $amount",
             style: GoogleFonts.quicksand(
               fontWeight: FontWeight.bold,
               color: amountColor,

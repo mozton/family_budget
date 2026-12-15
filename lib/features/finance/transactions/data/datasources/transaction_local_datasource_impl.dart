@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:family_budget/core/database/app_database.dart';
 import 'package:family_budget/core/database/sync_columns.dart';
 import 'package:family_budget/core/database/sync_metadata.dart';
+import 'package:family_budget/core/currency/currency.dart';
 import 'package:family_budget/core/utils/amount_parser.dart';
 import 'package:family_budget/features/finance/sync/data/datasources/outbox_local_datasource.dart';
 import 'package:family_budget/features/finance/sync/data/datasources/outbox_local_datasource_impl.dart';
@@ -25,11 +26,16 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
   final Clock clock;
   final OutboxLocalDataSource outbox;
 
+  /// Tasa USD→DOP vigente (la última conocida). Se usa para sellar los
+  /// movimientos en dólares: `null` = sin tasa conocida (se guarda 1).
+  final double? Function()? usdToDop;
+
   TransactionLocalDataSourceImpl({
     required this.database,
     this.vaultId = '',
     this.userId = '',
     this.clock = systemClock,
+    this.usdToDop,
     OutboxLocalDataSource? outbox,
   }) : outbox =
            outbox ??
@@ -46,7 +52,7 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
     // Todo ocurre dentro de una transacción de base de datos: si la validación
     // o la actualización de saldos falla, no se guarda nada a medias.
     await database.transaction(() async {
-      final normalized = _normalize(transaction);
+      final normalized = await _stampCurrency(_normalize(transaction));
       await _validateTransaction(normalized);
 
       final existing = await _findByRemoteId(normalized.remoteId);
@@ -220,7 +226,7 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       await _applyTransactionEffects(oldData.toEntity(), isReverting: true);
 
       // 2. Validar la nueva versión usando los saldos ya revertidos.
-      final normalized = _normalize(transaction);
+      final normalized = await _stampCurrency(_normalize(transaction));
       await _validateTransaction(normalized);
 
       // 3. Guardar los nuevos datos y aplicar sus efectos.
@@ -307,6 +313,34 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
     );
   }
 
+  /// Sella moneda y tasa del movimiento según su cuenta.
+  ///
+  /// La moneda sale de la cuenta (fuente de verdad). La tasa queda congelada
+  /// en el movimiento: si ya venía una (edición), se conserva; si no, se usa
+  /// la vigente `usdToDop`. En pesos, tasa 1 y sin fecha.
+  Future<TransactionEntity> _stampCurrency(TransactionEntity transaction) async {
+    final accountRef = switch (transaction) {
+      TransferEntity() => transaction.fromAccountId,
+      ExpenseEntity() => transaction.accountId,
+      IncomeEntity() => transaction.accountId,
+      _ => '',
+    };
+    final account = accountRef.isEmpty ? null : await _findAccount(accountRef);
+    final currency = account?.currency ?? transaction.currency;
+
+    if (currency != Currencies.usd) {
+      return transaction.copyWith(currency: currency, fxRate: 1.0);
+    }
+
+    final keptRate = transaction.fxRate > 1 ? transaction.fxRate : null;
+    final rate = keptRate ?? usdToDop?.call() ?? 1.0;
+    return transaction.copyWith(
+      currency: currency,
+      fxRate: rate,
+      fxDate: transaction.fxDate ?? clock(),
+    );
+  }
+
   TransactionEntity _normalize(TransactionEntity transaction) {
     var normalized = transaction;
     if (normalized.remoteId.trim().isEmpty) {
@@ -359,6 +393,17 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       if (fromAccount.id == toAccount.id) {
         throw ArgumentError(
           'La cuenta de origen y la de destino deben ser diferentes.',
+        );
+      }
+
+      // Mover pesos a una cuenta en dólares requiere decir cuántos dólares
+      // entran (tasa y monto de destino): eso es la fase de transferencias
+      // entre monedas. Hasta entonces, no se permite a medias.
+      if (fromAccount.currency != toAccount.currency) {
+        throw Exception(
+          'Las transferencias entre monedas distintas ('
+          '${fromAccount.currency} → ${toAccount.currency}) todavía no '
+          'están disponibles.',
         );
       }
 

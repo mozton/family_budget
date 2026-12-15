@@ -132,6 +132,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         // etiqueta, el progreso de la meta baja de golpe aunque el dinero
         // siga en la cuenta de ahorro.
         goalRemoteId: transaction.goalRemoteId,
+        currency: transaction.currency,
+        fxRate: transaction.fxRate,
+        fxDate: transaction.fxDate,
         accountId: _accountId!,
         categoryId: _categoryId!,
       );
@@ -157,6 +160,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         // etiqueta, el progreso de la meta baja de golpe aunque el dinero
         // siga en la cuenta de ahorro.
         goalRemoteId: transaction.goalRemoteId,
+        currency: transaction.currency,
+        fxRate: transaction.fxRate,
+        fxDate: transaction.fxDate,
         accountId: _accountId!,
         categoryId: _categoryId!,
       );
@@ -186,6 +192,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         // etiqueta, el progreso de la meta baja de golpe aunque el dinero
         // siga en la cuenta de ahorro.
         goalRemoteId: transaction.goalRemoteId,
+        currency: transaction.currency,
+        fxRate: transaction.fxRate,
+        fxDate: transaction.fxDate,
         fromAccountId: _fromAccountId!,
         toAccountId: _toAccountId!,
       );

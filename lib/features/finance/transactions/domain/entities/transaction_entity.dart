@@ -17,6 +17,15 @@ abstract class TransactionEntity {
   /// retira de ella. `null` en los movimientos normales.
   final String? goalRemoteId;
 
+  /// Moneda del importe (la de la cuenta).
+  final String currency;
+
+  /// Tasa usada: cuántos DOP valía 1 USD al registrarlo. 1 en pesos.
+  final double fxRate;
+
+  /// Fecha de la tasa usada (`null` en pesos).
+  final DateTime? fxDate;
+
   /// Última modificación conocida (UTC).
   final DateTime? updatedAt;
 
@@ -35,6 +44,9 @@ abstract class TransactionEntity {
     required this.ownerId,
     this.vaultId,
     this.goalRemoteId,
+    this.currency = 'DOP',
+    this.fxRate = 1.0,
+    this.fxDate,
     this.updatedAt,
     this.deletedAt,
   });
@@ -54,6 +66,9 @@ abstract class TransactionEntity {
     final String? ownerId,
     final String? vaultId,
     final String? goalRemoteId,
+    final String? currency,
+    final double? fxRate,
+    final DateTime? fxDate,
     final DateTime? updatedAt,
     final DateTime? deletedAt,
   });

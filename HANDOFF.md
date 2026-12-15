@@ -28,7 +28,7 @@ Estado del código: **estable y verificado**.
 | Comprobación | Resultado |
 |---|---|
 | `dart analyze` | **0 errores, 0 warnings** (11 avisos informativos preexistentes) |
-| `flutter test` | **137/137** en verde (29 archivos de prueba) |
+| `flutter test` | **144/144** en verde (31 archivos de prueba) |
 | Build iOS **device release** | OK · `Runner.app` **51.5 MB** (antes 745 MB) |
 | Build iOS **device debug** | 16m13s en frío · **~50 s en caliente** |
 | App instalada en iPhone 14 Pro | `nidoa 1.0.0 (1)` — bundle `familyBudget.com` |
@@ -152,9 +152,12 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   Presupuesto convierten a DOP según la moneda de **la cuenta** de cada
   movimiento. Sin tasa disponible, los importes USD no se suman a los totales
   en DOP (se muestra «tasa no disponible»).
-- Pendiente para las siguientes fases: guardar moneda + tasa **en cada
-  movimiento** (v7), transferencias entre monedas, mostrarla en Movimientos,
-  y pantalla de tasa manual.
+- **v7 (fase 3)**: cada movimiento guarda moneda y tasa congeladas
+  (`currency`, `fx_rate`, `fx_date`); Inicio y Presupuesto convierten con la
+  tasa del movimiento; Movimientos muestra la moneda de cada fila. Las
+  transferencias entre monedas distintas se rechazan con aviso.
+- Pendiente: pantalla de tasa manual, transferencias entre monedas, chip de
+  resumen de Movimientos y metas en USD.
 - De paso se corrigió que editar una cuenta perdía `isSavings` (editar
   «Ahorros» la dejaba de ser).
 

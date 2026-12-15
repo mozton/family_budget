@@ -35,6 +35,7 @@ import 'package:family_budget/features/finance/goals/domain/usecases/withdraw_fr
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc.dart';
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_event.dart';
 import 'package:family_budget/features/finance/goals/domain/repositories/goal_repository.dart';
+import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
 import 'package:family_budget/features/finance/sync/data/datasources/outbox_local_datasource_impl.dart';
 import 'package:family_budget/features/finance/sync/data/sync_engine.dart';
 import 'package:family_budget/features/finance/sync/data/sync_targets.dart';
@@ -88,6 +89,9 @@ class _FinanceProvidersState extends State<FinanceProviders> {
   late final TransactionRepositoryImpl _transactionRepository;
   late final GoalRepositoryImpl _goalRepository;
 
+  /// Última tasa USD→DOP conocida, para sellar movimientos en dólares.
+  double? _usdToDop;
+
   VaultEntity get vault => widget.vault;
   AppUser get user => widget.user;
 
@@ -96,6 +100,12 @@ class _FinanceProvidersState extends State<FinanceProviders> {
     super.initState();
     final database = context.read<AppDatabase>();
     _firestore = context.read<FirebaseFirestore>();
+
+    // La tasa se carga una vez y se reintenta al refrescar; la que haya se usa
+    // para congelar la tasa de los movimientos en dólares que se registren.
+    context.read<ExchangeRateRepository>().usdToDop().then((rate) {
+      _usdToDop = rate?.rate;
+    });
 
     final outbox = OutboxLocalDataSourceImpl(
       database: database,
@@ -129,6 +139,7 @@ class _FinanceProvidersState extends State<FinanceProviders> {
       vaultId: vault.id,
       userId: user.uid,
       outbox: outbox,
+      usdToDop: () => _usdToDop,
     );
     final transactionRemote = TransactionRemoteDatasourceImpl(
       firestore: _firestore,

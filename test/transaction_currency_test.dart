@@ -1,0 +1,203 @@
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:family_budget/core/database/app_database.dart';
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
+import 'package:family_budget/features/finance/transactions/data/datasources/transaction_local_datasource_impl.dart';
+import 'package:family_budget/features/finance/transactions/data/models/transaction_firebase_mapper.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
+import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _vaultId = 'vault-1';
+const _userId = 'user-1';
+const _dopAccount = 'account-dop';
+const _usdAccount = 'account-usd';
+
+void main() {
+  late AppDatabase database;
+  late TransactionLocalDataSourceImpl dataSource;
+  double rate = 62.0;
+
+  setUp(() async {
+    database = AppDatabase.forTesting(NativeDatabase.memory());
+    dataSource = TransactionLocalDataSourceImpl(
+      database: database,
+      vaultId: _vaultId,
+      userId: _userId,
+      usdToDop: () => rate,
+    );
+
+    final now = DateTime(2026, 12, 14, 9);
+    for (final entry in [
+      (_dopAccount, 'Banco', 'DOP', 10000.0),
+      (_usdAccount, 'Dólares', 'USD', 300.0),
+    ]) {
+      await database.into(database.accounts).insert(
+        AccountsCompanion.insert(
+          remoteId: Value(entry.$1),
+          name: entry.$2,
+          iconCodePoint: 0xe000,
+          colorValue: 0xFF000000,
+          type: 1,
+          balance: Value(entry.$4),
+          currency: Value(entry.$3),
+          ownerId: _userId,
+          vaultId: const Value(_vaultId),
+          date: now,
+        ),
+      );
+    }
+  });
+
+  tearDown(() async => database.close());
+
+  ExpenseEntity gasto({
+    required String remoteId,
+    required String accountId,
+    double amount = 50,
+  }) {
+    return ExpenseEntity(
+      id: '',
+      remoteId: remoteId,
+      amount: amount,
+      note: 'gasto',
+      date: DateTime(2026, 12, 14, 10),
+      isPrivate: false,
+      ownerId: _userId,
+      vaultId: _vaultId,
+      accountId: accountId,
+      categoryId: '',
+    );
+  }
+
+  test('un gasto en una cuenta en dólares queda sellado en USD con la tasa',
+      () async {
+    await dataSource.saveTransaction(
+      gasto(remoteId: 'tx-usd', accountId: _usdAccount),
+    );
+
+    final row = await database.select(database.transactions).getSingle();
+    expect(row.currency, 'USD');
+    expect(row.fxRate, 62.0);
+    expect(row.fxDate, isNotNull);
+
+    // El saldo de la cuenta baja en su moneda (300 USD - 50 USD).
+    final account = await (database.select(database.accounts)
+          ..where((a) => a.remoteId.equals(_usdAccount)))
+        .getSingle();
+    expect(account.balance, 250.0);
+  });
+
+  test('un gasto en pesos queda con tasa 1 y sin fecha de tasa', () async {
+    await dataSource.saveTransaction(
+      gasto(remoteId: 'tx-dop', accountId: _dopAccount),
+    );
+
+    final row = await database.select(database.transactions).getSingle();
+    expect(row.currency, 'DOP');
+    expect(row.fxRate, 1.0);
+    expect(row.fxDate, isNull);
+  });
+
+  test('editar un gasto en dólares conserva la tasa original', () async {
+    final original = gasto(remoteId: 'tx-usd', accountId: _usdAccount);
+    await dataSource.saveTransaction(original);
+    final stored = await database.select(database.transactions).getSingle();
+
+    // Cambia la tasa del día y se edita el importe con la tasa ya congelada.
+    rate = 70.0;
+    final edited = original.copyWith(
+      amount: 80,
+      currency: stored.currency,
+      fxRate: stored.fxRate,
+      fxDate: stored.fxDate == null ? null : DateTime.fromMillisecondsSinceEpoch(stored.fxDate!),
+    );
+    await dataSource.updateTransaction(edited);
+
+    final row = await database.select(database.transactions).getSingle();
+    expect(row.amount, 80);
+    expect(row.currency, 'USD');
+    expect(row.fxRate, 62.0, reason: 'no debe adoptar la tasa de hoy');
+  });
+
+  test('una transferencia entre monedas distintas se rechaza con un aviso',
+      () async {
+    await expectLater(
+      dataSource.saveTransaction(
+        TransferEntity(
+          id: '',
+          remoteId: 'tx-cross',
+          amount: 100,
+          note: 'cambiar dólares',
+          date: DateTime(2026, 12, 14, 11),
+          isPrivate: false,
+          ownerId: _userId,
+          vaultId: _vaultId,
+          fromAccountId: _dopAccount,
+          toAccountId: _usdAccount,
+        ),
+      ),
+      throwsA(
+        predicate(
+          (error) => error.toString().contains('monedas distintas'),
+          'aviso de transferencia entre monedas',
+        ),
+      ),
+    );
+
+    expect(await database.select(database.transactions).get(), isEmpty);
+  });
+
+  test('el mapper de Firestore conserva moneda, tasa y fecha de tasa', () {
+    final expense = ExpenseEntity(
+      id: '',
+      remoteId: 'tx-1',
+      amount: 50,
+      note: 'gasto en dólares',
+      date: DateTime(2026, 12, 14),
+      isPrivate: false,
+      ownerId: _userId,
+      vaultId: _vaultId,
+      accountId: _usdAccount,
+      categoryId: '',
+      currency: 'USD',
+      fxRate: 62.35,
+      fxDate: DateTime.utc(2026, 12, 14, 9),
+    );
+
+    final map = expense.toFirebaseMap(_vaultId, _userId);
+    expect(map['currency'], 'USD');
+    expect(map['fxRate'], 62.35);
+    expect(map['fxDate'], isNotNull);
+
+    final back = TransactionFirebaseMapper.fromFirebaseMap(map, 'tx-1');
+    expect(back.currency, 'USD');
+    expect(back.fxRate, 62.35);
+    expect(back.fxDate, isNotNull);
+
+    // Un documento antiguo sin los campos se interpreta como pesos.
+    final old = TransactionFirebaseMapper.fromFirebaseMap(
+      {...map}..remove('currency')..remove('fxRate')..remove('fxDate'),
+      'tx-1',
+    );
+    expect(old.currency, 'DOP');
+    expect(old.fxRate, 1.0);
+    expect(old.fxDate, isNull);
+  });
+
+  test('AccountEntity por defecto está en DOP', () {
+    const account = AccountEntity(
+      id: '',
+      remoteId: 'a',
+      name: 'Cuenta',
+      icon: IconData(0xe000),
+      color: Color(0xFF000000),
+      type: AccountType.bank,
+      balance: 0,
+      isPrivate: false,
+      ownerId: _userId,
+    );
+    expect(account.currency, 'DOP');
+  });
+}

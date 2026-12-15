@@ -1942,6 +1942,37 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('DOP'),
+  );
+  static const VerificationMeta _fxRateMeta = const VerificationMeta('fxRate');
+  @override
+  late final GeneratedColumn<double> fxRate = GeneratedColumn<double>(
+    'fx_rate',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1.0),
+  );
+  static const VerificationMeta _fxDateMeta = const VerificationMeta('fxDate');
+  @override
+  late final GeneratedColumn<int> fxDate = GeneratedColumn<int>(
+    'fx_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     updatedAt,
@@ -1960,6 +1991,9 @@ class $TransactionsTable extends Transactions
     toAccountId,
     categoryId,
     goalRemoteId,
+    currency,
+    fxRate,
+    fxDate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2069,6 +2103,24 @@ class $TransactionsTable extends Transactions
         ),
       );
     }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    }
+    if (data.containsKey('fx_rate')) {
+      context.handle(
+        _fxRateMeta,
+        fxRate.isAcceptableOrUnknown(data['fx_rate']!, _fxRateMeta),
+      );
+    }
+    if (data.containsKey('fx_date')) {
+      context.handle(
+        _fxDateMeta,
+        fxDate.isAcceptableOrUnknown(data['fx_date']!, _fxDateMeta),
+      );
+    }
     return context;
   }
 
@@ -2146,6 +2198,18 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}goal_remote_id'],
       ),
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      fxRate: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}fx_rate'],
+      )!,
+      fxDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fx_date'],
+      ),
     );
   }
 
@@ -2185,6 +2249,16 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
   /// ella: hacia la cuenta de ahorro suman al progreso, desde ella restan. Un
   /// movimiento normal lo deja en `null`.
   final String? goalRemoteId;
+
+  /// Moneda del importe (la de la cuenta).
+  final String currency;
+
+  /// Tasa usada: cuántos DOP valía 1 USD al registrar el movimiento. 1 en pesos.
+  /// Se guarda para que el histórico no cambie cuando cambie la tasa.
+  final double fxRate;
+
+  /// Fecha de la tasa usada (epoch ms). `null` en movimientos en pesos.
+  final int? fxDate;
   const TransactionData({
     required this.updatedAt,
     this.deletedAt,
@@ -2202,6 +2276,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     this.toAccountId,
     this.categoryId,
     this.goalRemoteId,
+    required this.currency,
+    required this.fxRate,
+    this.fxDate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2242,6 +2319,11 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     if (!nullToAbsent || goalRemoteId != null) {
       map['goal_remote_id'] = Variable<String>(goalRemoteId);
     }
+    map['currency'] = Variable<String>(currency);
+    map['fx_rate'] = Variable<double>(fxRate);
+    if (!nullToAbsent || fxDate != null) {
+      map['fx_date'] = Variable<int>(fxDate);
+    }
     return map;
   }
 
@@ -2275,6 +2357,11 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       goalRemoteId: goalRemoteId == null && nullToAbsent
           ? const Value.absent()
           : Value(goalRemoteId),
+      currency: Value(currency),
+      fxRate: Value(fxRate),
+      fxDate: fxDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fxDate),
     );
   }
 
@@ -2304,6 +2391,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       toAccountId: serializer.fromJson<String?>(json['toAccountId']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       goalRemoteId: serializer.fromJson<String?>(json['goalRemoteId']),
+      currency: serializer.fromJson<String>(json['currency']),
+      fxRate: serializer.fromJson<double>(json['fxRate']),
+      fxDate: serializer.fromJson<int?>(json['fxDate']),
     );
   }
   @override
@@ -2330,6 +2420,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       'toAccountId': serializer.toJson<String?>(toAccountId),
       'categoryId': serializer.toJson<String?>(categoryId),
       'goalRemoteId': serializer.toJson<String?>(goalRemoteId),
+      'currency': serializer.toJson<String>(currency),
+      'fxRate': serializer.toJson<double>(fxRate),
+      'fxDate': serializer.toJson<int?>(fxDate),
     };
   }
 
@@ -2350,6 +2443,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     Value<String?> toAccountId = const Value.absent(),
     Value<String?> categoryId = const Value.absent(),
     Value<String?> goalRemoteId = const Value.absent(),
+    String? currency,
+    double? fxRate,
+    Value<int?> fxDate = const Value.absent(),
   }) => TransactionData(
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -2369,6 +2465,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     goalRemoteId: goalRemoteId.present ? goalRemoteId.value : this.goalRemoteId,
+    currency: currency ?? this.currency,
+    fxRate: fxRate ?? this.fxRate,
+    fxDate: fxDate.present ? fxDate.value : this.fxDate,
   );
   TransactionData copyWithCompanion(TransactionsCompanion data) {
     return TransactionData(
@@ -2398,6 +2497,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       goalRemoteId: data.goalRemoteId.present
           ? data.goalRemoteId.value
           : this.goalRemoteId,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      fxRate: data.fxRate.present ? data.fxRate.value : this.fxRate,
+      fxDate: data.fxDate.present ? data.fxDate.value : this.fxDate,
     );
   }
 
@@ -2419,7 +2521,10 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
           ..write('fromAccountId: $fromAccountId, ')
           ..write('toAccountId: $toAccountId, ')
           ..write('categoryId: $categoryId, ')
-          ..write('goalRemoteId: $goalRemoteId')
+          ..write('goalRemoteId: $goalRemoteId, ')
+          ..write('currency: $currency, ')
+          ..write('fxRate: $fxRate, ')
+          ..write('fxDate: $fxDate')
           ..write(')'))
         .toString();
   }
@@ -2442,6 +2547,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     toAccountId,
     categoryId,
     goalRemoteId,
+    currency,
+    fxRate,
+    fxDate,
   );
   @override
   bool operator ==(Object other) =>
@@ -2462,7 +2570,10 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
           other.fromAccountId == this.fromAccountId &&
           other.toAccountId == this.toAccountId &&
           other.categoryId == this.categoryId &&
-          other.goalRemoteId == this.goalRemoteId);
+          other.goalRemoteId == this.goalRemoteId &&
+          other.currency == this.currency &&
+          other.fxRate == this.fxRate &&
+          other.fxDate == this.fxDate);
 }
 
 class TransactionsCompanion extends UpdateCompanion<TransactionData> {
@@ -2482,6 +2593,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
   final Value<String?> toAccountId;
   final Value<String?> categoryId;
   final Value<String?> goalRemoteId;
+  final Value<String> currency;
+  final Value<double> fxRate;
+  final Value<int?> fxDate;
   const TransactionsCompanion({
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -2499,6 +2613,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     this.toAccountId = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.goalRemoteId = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.fxRate = const Value.absent(),
+    this.fxDate = const Value.absent(),
   });
   TransactionsCompanion.insert({
     this.updatedAt = const Value.absent(),
@@ -2517,6 +2634,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     this.toAccountId = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.goalRemoteId = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.fxRate = const Value.absent(),
+    this.fxDate = const Value.absent(),
   }) : note = Value(note),
        date = Value(date),
        ownerId = Value(ownerId),
@@ -2538,6 +2658,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     Expression<String>? toAccountId,
     Expression<String>? categoryId,
     Expression<String>? goalRemoteId,
+    Expression<String>? currency,
+    Expression<double>? fxRate,
+    Expression<int>? fxDate,
   }) {
     return RawValuesInsertable({
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2556,6 +2679,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
       if (toAccountId != null) 'to_account_id': toAccountId,
       if (categoryId != null) 'category_id': categoryId,
       if (goalRemoteId != null) 'goal_remote_id': goalRemoteId,
+      if (currency != null) 'currency': currency,
+      if (fxRate != null) 'fx_rate': fxRate,
+      if (fxDate != null) 'fx_date': fxDate,
     });
   }
 
@@ -2576,6 +2702,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     Value<String?>? toAccountId,
     Value<String?>? categoryId,
     Value<String?>? goalRemoteId,
+    Value<String>? currency,
+    Value<double>? fxRate,
+    Value<int?>? fxDate,
   }) {
     return TransactionsCompanion(
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2594,6 +2723,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
       toAccountId: toAccountId ?? this.toAccountId,
       categoryId: categoryId ?? this.categoryId,
       goalRemoteId: goalRemoteId ?? this.goalRemoteId,
+      currency: currency ?? this.currency,
+      fxRate: fxRate ?? this.fxRate,
+      fxDate: fxDate ?? this.fxDate,
     );
   }
 
@@ -2652,6 +2784,15 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     if (goalRemoteId.present) {
       map['goal_remote_id'] = Variable<String>(goalRemoteId.value);
     }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (fxRate.present) {
+      map['fx_rate'] = Variable<double>(fxRate.value);
+    }
+    if (fxDate.present) {
+      map['fx_date'] = Variable<int>(fxDate.value);
+    }
     return map;
   }
 
@@ -2673,7 +2814,10 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
           ..write('fromAccountId: $fromAccountId, ')
           ..write('toAccountId: $toAccountId, ')
           ..write('categoryId: $categoryId, ')
-          ..write('goalRemoteId: $goalRemoteId')
+          ..write('goalRemoteId: $goalRemoteId, ')
+          ..write('currency: $currency, ')
+          ..write('fxRate: $fxRate, ')
+          ..write('fxDate: $fxDate')
           ..write(')'))
         .toString();
   }
@@ -5022,6 +5166,9 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<String?> toAccountId,
       Value<String?> categoryId,
       Value<String?> goalRemoteId,
+      Value<String> currency,
+      Value<double> fxRate,
+      Value<int?> fxDate,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
     TransactionsCompanion Function({
@@ -5041,6 +5188,9 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String?> toAccountId,
       Value<String?> categoryId,
       Value<String?> goalRemoteId,
+      Value<String> currency,
+      Value<double> fxRate,
+      Value<int?> fxDate,
     });
 
 class $$TransactionsTableFilterComposer
@@ -5133,6 +5283,21 @@ class $$TransactionsTableFilterComposer
     column: $table.goalRemoteId,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fxRate => $composableBuilder(
+    column: $table.fxRate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fxDate => $composableBuilder(
+    column: $table.fxDate,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$TransactionsTableOrderingComposer
@@ -5223,6 +5388,21 @@ class $$TransactionsTableOrderingComposer
     column: $table.goalRemoteId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fxRate => $composableBuilder(
+    column: $table.fxRate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fxDate => $composableBuilder(
+    column: $table.fxDate,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TransactionsTableAnnotationComposer
@@ -5292,6 +5472,15 @@ class $$TransactionsTableAnnotationComposer
     column: $table.goalRemoteId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<double> get fxRate =>
+      $composableBuilder(column: $table.fxRate, builder: (column) => column);
+
+  GeneratedColumn<int> get fxDate =>
+      $composableBuilder(column: $table.fxDate, builder: (column) => column);
 }
 
 class $$TransactionsTableTableManager
@@ -5341,6 +5530,9 @@ class $$TransactionsTableTableManager
                 Value<String?> toAccountId = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 Value<String?> goalRemoteId = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<double> fxRate = const Value.absent(),
+                Value<int?> fxDate = const Value.absent(),
               }) => TransactionsCompanion(
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -5358,6 +5550,9 @@ class $$TransactionsTableTableManager
                 toAccountId: toAccountId,
                 categoryId: categoryId,
                 goalRemoteId: goalRemoteId,
+                currency: currency,
+                fxRate: fxRate,
+                fxDate: fxDate,
               ),
           createCompanionCallback:
               ({
@@ -5377,6 +5572,9 @@ class $$TransactionsTableTableManager
                 Value<String?> toAccountId = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 Value<String?> goalRemoteId = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<double> fxRate = const Value.absent(),
+                Value<int?> fxDate = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -5394,6 +5592,9 @@ class $$TransactionsTableTableManager
                 toAccountId: toAccountId,
                 categoryId: categoryId,
                 goalRemoteId: goalRemoteId,
+                currency: currency,
+                fxRate: fxRate,
+                fxDate: fxDate,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

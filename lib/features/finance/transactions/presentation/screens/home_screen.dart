@@ -109,12 +109,6 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList();
 
     final usdRate = _usdToDop;
-    final currencyByAccount = <String, String>{
-      for (final account in accounts) ...{
-        if (account.id.isNotEmpty) account.id: account.currency,
-        if (account.remoteId.isNotEmpty) account.remoteId: account.currency,
-      },
-    };
     // Convierte a DOP lo que salga de una cuenta en dólares. Sin tasa todavía
     // esos importes no se suman: mejor un total corto que uno falso.
     double toDop(double amount, String? currency) {
@@ -124,19 +118,23 @@ class _HomeScreenState extends State<HomeScreen> {
       return usdRate == null ? 0 : amount * usdRate;
     }
 
+    // Los movimientos ya traen su propia tasa congelada: el histórico no cambia
+    // cuando cambia el dólar. La tasa vigente solo se usa si faltara.
+    double txToDop(TransactionEntity transaction) {
+      if (transaction.currency != Currencies.usd) {
+        return transaction.amount;
+      }
+      final rate = transaction.fxRate > 1 ? transaction.fxRate : usdRate;
+      return rate == null ? 0 : transaction.amount * rate;
+    }
+
     double monthlyIncome = 0;
     double monthlyExpense = 0;
     for (final transaction in monthlyTransactions) {
       if (transaction is IncomeEntity) {
-        monthlyIncome += toDop(
-          transaction.amount,
-          currencyByAccount[transaction.accountId],
-        );
+        monthlyIncome += txToDop(transaction);
       } else if (transaction is ExpenseEntity) {
-        monthlyExpense += toDop(
-          transaction.amount,
-          currencyByAccount[transaction.accountId],
-        );
+        monthlyExpense += txToDop(transaction);
       }
     }
 
@@ -165,15 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final budgetedExpense = monthlyTransactions
         .whereType<ExpenseEntity>()
         .where((transaction) => budgetedIds.contains(transaction.categoryId))
-        .fold<double>(
-          0,
-          (sum, transaction) =>
-              sum +
-              toDop(
-                transaction.amount,
-                currencyByAccount[transaction.accountId],
-              ),
-        );
+        .fold<double>(0, (sum, transaction) => sum + txToDop(transaction));
     final monthlyBudget = budgetedCategories.fold<double>(
       0,
       (sum, category) => sum + (category.targetAmount ?? 0),

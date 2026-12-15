@@ -1,5 +1,4 @@
 import 'package:family_budget/core/currency/currency.dart';
-import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
@@ -82,17 +81,13 @@ class _BudgetPageState extends State<BudgetPage> {
         // Moneda de cada gasto según su cuenta. Sin tasa de dólares, un gasto
         // en USD no se suma al presupuesto (mejor corto que falso).
         final rate = _usdToDop;
-        final currencyByAccount = <String, String>{
-          for (final account in context.watch<AccountBloc>().state.accounts) ...{
-            if (account.id.isNotEmpty) account.id: account.currency,
-            if (account.remoteId.isNotEmpty) account.remoteId: account.currency,
-          },
-        };
         double toDop(ExpenseEntity transaction) {
-          if (currencyByAccount[transaction.accountId] != Currencies.usd) {
+          if (transaction.currency != Currencies.usd) {
             return transaction.amount;
           }
-          return rate == null ? 0 : transaction.amount * rate;
+          // La tasa congelada del movimiento manda; la vigente es respaldo.
+          final fxRate = transaction.fxRate > 1 ? transaction.fxRate : rate;
+          return fxRate == null ? 0 : transaction.amount * fxRate;
         }
 
         final totalSpent = budgetedExpenses.fold<double>(

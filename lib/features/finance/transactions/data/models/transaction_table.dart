@@ -28,4 +28,14 @@ class Transactions extends Table with SyncMetadataColumns {
   /// ella: hacia la cuenta de ahorro suman al progreso, desde ella restan. Un
   /// movimiento normal lo deja en `null`.
   TextColumn get goalRemoteId => text().nullable()();
+
+  /// Moneda del importe (la de la cuenta).
+  TextColumn get currency => text().withDefault(const Constant('DOP'))();
+
+  /// Tasa usada: cuántos DOP valía 1 USD al registrar el movimiento. 1 en pesos.
+  /// Se guarda para que el histórico no cambie cuando cambie la tasa.
+  RealColumn get fxRate => real().withDefault(const Constant(1.0))();
+
+  /// Fecha de la tasa usada (epoch ms). `null` en movimientos en pesos.
+  IntColumn get fxDate => integer().nullable()();
 }

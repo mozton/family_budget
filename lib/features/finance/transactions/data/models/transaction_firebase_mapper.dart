@@ -19,6 +19,9 @@ extension TransactionFirebaseMapper on TransactionEntity {
       'isPrivate': isPrivate,
       // Solo lo llevan los aportes y retiros de una meta de ahorro.
       'goalId': goalRemoteId,
+      'currency': currency,
+      'fxRate': fxRate,
+      'fxDate': serializeRemoteDate(fxDate),
       'updatedAt': serializeRemoteDate(updatedAt ?? DateTime.now().toUtc()),
       'deletedAt': serializeRemoteDate(deletedAt),
     };
@@ -63,6 +66,9 @@ extension TransactionFirebaseMapper on TransactionEntity {
     final updatedAt = parseRemoteDate(map['updatedAt']);
     final deletedAt = parseRemoteDate(map['deletedAt']);
     final goalRemoteId = map['goalId'] as String?;
+    final currency = (map['currency'] as String?) ?? 'DOP';
+    final fxRate = (map['fxRate'] as num?)?.toDouble() ?? 1.0;
+    final fxDate = parseRemoteDate(map['fxDate']);
 
     switch (map['type'] as String?) {
       case 'expense':
@@ -78,6 +84,9 @@ extension TransactionFirebaseMapper on TransactionEntity {
           updatedAt: updatedAt,
           deletedAt: deletedAt,
           goalRemoteId: goalRemoteId,
+          currency: currency,
+          fxRate: fxRate,
+          fxDate: fxDate,
           accountId: map['fromAccountId'] as String? ?? '',
           categoryId: map['categoryId'] as String? ?? '',
         );
@@ -94,6 +103,9 @@ extension TransactionFirebaseMapper on TransactionEntity {
           updatedAt: updatedAt,
           deletedAt: deletedAt,
           goalRemoteId: goalRemoteId,
+          currency: currency,
+          fxRate: fxRate,
+          fxDate: fxDate,
           accountId: map['toAccountId'] as String? ?? '',
           categoryId: map['categoryId'] as String? ?? '',
         );
@@ -110,6 +122,9 @@ extension TransactionFirebaseMapper on TransactionEntity {
           updatedAt: updatedAt,
           deletedAt: deletedAt,
           goalRemoteId: goalRemoteId,
+          currency: currency,
+          fxRate: fxRate,
+          fxDate: fxDate,
           fromAccountId: map['fromAccountId'] as String? ?? '',
           toAccountId: map['toAccountId'] as String? ?? '',
         );

@@ -23,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   /// Borra la caché financiera local, incluida la cola de salida.
   ///
@@ -141,6 +141,18 @@ class AppDatabase extends _$AppDatabase {
       if (from < 6) {
         // Moneda por cuenta. Todas las cuentas existentes eran en pesos.
         await migrator.addColumn(accounts, accounts.currency);
+      }
+
+      if (from < 7) {
+        // Moneda y tasa del movimiento. Los movimientos existentes se quedan
+        // en pesos (fx_rate 1): era lo que tenían. En una instalación v1 la
+        // tabla se crea arriba con el esquema actual, así que esas columnas ya
+        // existen y volver a añadirlas sería "duplicate column name".
+        if (from >= 2) {
+          await migrator.addColumn(transactions, transactions.currency);
+          await migrator.addColumn(transactions, transactions.fxRate);
+          await migrator.addColumn(transactions, transactions.fxDate);
+        }
       }
     },
   );
