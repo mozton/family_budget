@@ -13,7 +13,9 @@ import 'package:family_budget/features/finance/transactions/presentation/bloc/tr
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_state.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/transaction_item.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/l10n.dart';
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
@@ -112,7 +114,7 @@ class MovementsView extends StatelessWidget {
                 ],
               ),
               IconButton(
-                tooltip: 'Recargar',
+                tooltip: L10n.t('Recargar'),
                 onPressed: () {
                   context.read<TransactionBloc>().add(
                     const LoadTransactionsEvent(),

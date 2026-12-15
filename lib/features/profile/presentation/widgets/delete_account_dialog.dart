@@ -3,7 +3,9 @@ import 'package:family_budget/features/profile/domain/usecases/delete_account.da
 import 'package:family_budget/features/profile/presentation/bloc/delete_account_bloc.dart';
 import 'package:family_budget/features/profile/presentation/bloc/delete_account_event.dart';
 import 'package:family_budget/features/profile/presentation/bloc/delete_account_state.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/l10n.dart';
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -151,8 +153,8 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => _submit(),
                   decoration: InputDecoration(
-                    labelText: 'Tu contraseña',
-                    hintText: 'Para confirmar quién eres',
+                    labelText: L10n.t('Tu contraseña'),
+                    hintText: L10n.t('Para confirmar quién eres'),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),

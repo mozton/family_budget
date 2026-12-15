@@ -1,5 +1,6 @@
 import 'package:family_budget/core/utils/nidoa_legal.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
 

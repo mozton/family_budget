@@ -7,7 +7,8 @@ import 'package:family_budget/features/finance/categories/presentation/bloc/cate
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 

@@ -17,7 +17,8 @@ import 'package:family_budget/features/profile/presentation/pages/privacy_policy
 import 'package:family_budget/features/profile/presentation/widgets/delete_account_dialog.dart';
 import 'package:family_budget/features/vault/domain/entities/vault_entity.dart';
 import 'package:family_budget/features/vault/presentation/bloc/vault_bloc.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';

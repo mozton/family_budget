@@ -15,7 +15,8 @@ import 'package:family_budget/features/finance/transactions/domain/entities/tran
 import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';

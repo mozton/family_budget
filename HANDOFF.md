@@ -160,6 +160,20 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   recibir» editable cuando las cuentas son de monedas distintas.
 - **Perfil → Tasa del dólar**: pantalla para ver la tasa vigente, actualizarla,
   fijar una manual y volver a la de la API.
+- **Idioma (ES/EN) y moneda principal (2026-12-15)**: `AppSettings`
+  (SharedPreferences) + `MaterialApp` con `flutter_localizations` (locale,
+  supportedLocales y delegados de Material). Perfil → **Configuraciones de
+  cuenta**: Idioma (Español/English) y Moneda principal (DOP/USD).
+  Traducción: diccionario español→inglés en `lib/core/l10n/l10n.dart`
+  (`L10n.t('texto')`) y un `Text` propio (`lib/core/l10n/app_text.dart`,
+  importado con `hide Text` en las pantallas) que traduce en `build`; los
+  rótulos/hints pasan por `L10n.t`. **Pendiente de i18n: textos con
+  interpolación (p. ej. «2 metas activas») y el contenido largo de la política
+  de privacidad siguen en español.**
+  Moneda principal: preselecciona la moneda de Gasto/Ingreso/Transferir y los
+  totales de Inicio (saldo, mes, semana, presupuesto/desglose) se muestran en
+  ella (conversión a la tasa del día). **Pendiente: BudgetPage y la tarjeta de
+  total de Metas siguen en DOP.**
 - **Entrada por voz (2026-12-15)**: `speech_to_text` + parser local en español
   (`docs/VOZ.md`). Botón «Dictar» en Gasto/Ingreso/Transferir; prellena el
   formulario, hoja de confirmación (Guardar/Editar/Cancelar), transferencias

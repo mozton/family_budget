@@ -6,7 +6,8 @@ import 'package:family_budget/features/auth/presentation/screens/register_screen
 import 'package:family_budget/features/auth/presentation/widgets/auth_primary_button.dart';
 import 'package:family_budget/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:family_budget/features/auth/presentation/widgets/auth_text_field.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 

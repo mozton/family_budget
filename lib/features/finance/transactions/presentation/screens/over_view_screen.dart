@@ -3,7 +3,8 @@ import 'package:family_budget/core/widgets/selection_title.dart';
 import 'package:family_budget/features/finance/accounts/presentation/utils/account_dialogs.dart'; // 💡 Tu helper
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class OverViewScreen extends StatefulWidget {

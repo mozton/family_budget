@@ -31,7 +31,8 @@ import 'package:family_budget/features/finance/transactions/presentation/widgets
 import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
 import 'package:family_budget/core/widgets/selection_title.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/textfield_amount_input.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class IncomeView extends StatefulWidget {

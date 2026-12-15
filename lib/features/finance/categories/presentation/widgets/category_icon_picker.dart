@@ -1,5 +1,6 @@
 import 'package:family_budget/features/finance/categories/presentation/utils/category_color_and_icon_list.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class CategoryIconPicker extends StatefulWidget {

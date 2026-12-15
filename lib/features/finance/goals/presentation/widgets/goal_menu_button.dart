@@ -1,5 +1,7 @@
 import 'package:family_budget/features/finance/goals/domain/entities/goal_entity.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/l10n.dart';
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -24,7 +26,7 @@ class GoalMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
       icon: const Icon(TablerIcons.dots, size: 20),
-      tooltip: 'Acciones de la meta',
+      tooltip: L10n.t('Acciones de la meta'),
       color: Colors.white,
       surfaceTintColor: Colors.white,
       elevation: 10,

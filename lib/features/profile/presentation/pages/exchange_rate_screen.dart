@@ -1,6 +1,8 @@
 import 'package:family_budget/features/finance/currency/domain/entities/exchange_rate.dart';
 import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:family_budget/core/l10n/l10n.dart';
+import 'package:family_budget/core/l10n/app_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -221,7 +223,7 @@ class _ExchangeRateScreenState extends State<ExchangeRateScreen> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: GoogleFonts.quicksand(fontWeight: FontWeight.bold),
               decoration: InputDecoration(
-                labelText: 'DOP por 1 USD',
+                labelText: L10n.t('DOP por 1 USD'),
                 hintText: rate == null ? '62.35' : _money.format(rate.rate),
                 filled: true,
                 fillColor: Colors.white,
