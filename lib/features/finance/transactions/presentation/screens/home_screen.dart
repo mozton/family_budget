@@ -1573,7 +1573,8 @@ _ResolvedMovement _resolveMovement(
       subtitle: note.isEmpty ? 'Transferencia' : note,
       icon: Icons.swap_horiz,
       color: _transferBlue,
-      amountLabel: 'DOP ${_money(transaction.amount)}',
+      amountLabel:
+          '${transaction.currency} ${_money(transaction.amount)}',
     );
   }
 
@@ -1585,7 +1586,8 @@ _ResolvedMovement _resolveMovement(
       subtitle: note.isEmpty ? account?.name ?? 'Ingreso' : note,
       icon: category?.icon ?? TablerIcons.trending_up,
       color: _incomeGreen,
-      amountLabel: '+DOP ${_money(transaction.amount)}',
+      amountLabel:
+          '+${transaction.currency} ${_money(transaction.amount)}',
     );
   }
 
@@ -1597,7 +1599,7 @@ _ResolvedMovement _resolveMovement(
     subtitle: note.isEmpty ? account?.name ?? 'Gasto' : note,
     icon: category?.icon ?? TablerIcons.trending_down,
     color: _expenseRed,
-    amountLabel: '-DOP ${_money(expense.amount)}',
+    amountLabel: '-${expense.currency} ${_money(expense.amount)}',
   );
 }
 

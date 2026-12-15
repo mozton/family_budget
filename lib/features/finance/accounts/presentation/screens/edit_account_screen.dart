@@ -127,8 +127,10 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
 
                   // Saldo Inicial
                   CustomLabeledTextField(
-                    label: 'Saldo / Balance Inicial',
-                    hint: '\$0.00',
+                    // El saldo vive en la moneda de la cuenta: si es USD, este
+                    // campo está en dólares (no hay un segundo campo en pesos).
+                    label: 'Saldo / Balance ($_currency)',
+                    hint: '$_currency 0.00',
                     controller: _balanceController,
                     keyboardType: const TextInputType.numberWithOptions(
                       signed: true,

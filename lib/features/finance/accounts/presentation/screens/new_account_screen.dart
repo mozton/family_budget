@@ -167,8 +167,8 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
 
               // Saldo Inicial
               CustomLabeledTextField(
-                label: 'Saldo / Balance Inicial',
-                hint: '\$0.00',
+                label: 'Saldo / Balance ($selectedCurrency)',
+                hint: '$selectedCurrency 0.00',
                 controller: balanceController,
                 keyboardType: TextInputType.numberWithOptions(signed: true),
               ),

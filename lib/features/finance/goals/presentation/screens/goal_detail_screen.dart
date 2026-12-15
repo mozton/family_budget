@@ -694,7 +694,7 @@ class _MovementSheetState extends State<_MovementSheet> {
                           ),
                           const Spacer(),
                           Text(
-                            'DOP ${NumberFormat('#,##0.00', 'en_US').format(account.balance)}',
+                            '${account.currency} ${NumberFormat('#,##0.00', 'en_US').format(account.balance)}',
                             style: GoogleFonts.quicksand(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
