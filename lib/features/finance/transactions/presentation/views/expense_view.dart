@@ -109,6 +109,7 @@ class _ExpenseViewState extends State<ExpenseView> {
                   TextfieldAmountInput(
                     color: const Color(0xFFF87171),
                     controller: amountController,
+                    currency: currency,
                   ),
                   const SizedBox(height: 15),
                   CurrencySelector(

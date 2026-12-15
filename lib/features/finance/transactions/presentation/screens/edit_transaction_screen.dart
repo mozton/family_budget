@@ -290,6 +290,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       ? const Color(0xFF10B981)
                       : const Color(0xFFF87171),
                   controller: _amountController,
+                  currency: widget.transaction.currency,
                 ),
                 const SizedBox(height: 20),
                 ..._buildSelectionFields(context),

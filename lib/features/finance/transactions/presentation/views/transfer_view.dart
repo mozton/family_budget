@@ -160,6 +160,7 @@ class _TransferViewState extends State<TransferView> {
                 TextfieldAmountInput(
                   color: const Color(0xFF3B82F6),
                   controller: amountController,
+                  currency: fromCurrency,
                 ),
 
                 const SizedBox(height: 15),

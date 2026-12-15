@@ -6,6 +6,7 @@ import 'package:family_budget/features/finance/transactions/data/datasources/tra
 import 'package:family_budget/features/finance/transactions/data/models/transaction_firebase_mapper.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
+import 'package:family_budget/features/finance/transactions/presentation/widgets/textfield_amount_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -351,6 +352,29 @@ void main() {
     expect(old.currency, 'DOP');
     expect(old.fxRate, 1.0);
     expect(old.fxDate, isNull);
+  });
+
+  testWidgets('el campo de monto muestra la moneda del formulario', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TextfieldAmountInput(
+            color: Colors.red,
+            controller: controller,
+            currency: 'USD',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('MONTO'), findsOneWidget);
+    expect(find.text('USD'), findsOneWidget);
+    expect(find.text('DOP'), findsNothing);
   });
 
   test('AccountEntity por defecto está en DOP y sin saldo en dólares', () {

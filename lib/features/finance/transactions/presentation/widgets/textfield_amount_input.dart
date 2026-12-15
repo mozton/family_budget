@@ -5,10 +5,14 @@ class TextfieldAmountInput extends StatelessWidget {
   final Color color;
   final TextEditingController controller;
 
+  /// Moneda del importe que se está escribiendo ('DOP' o 'USD').
+  final String currency;
+
   const TextfieldAmountInput({
     super.key,
     required this.color,
     required this.controller,
+    this.currency = 'DOP',
   });
 
   @override
@@ -30,7 +34,7 @@ class TextfieldAmountInput extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              "DOP",
+              currency,
               style: GoogleFonts.quicksand(
                 fontSize: 40,
                 fontWeight: FontWeight.bold,

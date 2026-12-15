@@ -114,6 +114,7 @@ class _IncomeViewState extends State<IncomeView> {
                   TextfieldAmountInput(
                     color: const Color(0xFF10B981),
                     controller: amountController,
+                    currency: currency,
                   ),
                   const SizedBox(height: 15),
                   CurrencySelector(
