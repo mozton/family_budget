@@ -6,6 +6,9 @@ class AccountItem extends StatelessWidget {
   final String name;
   final double amount;
   final String currency;
+
+  /// Saldo en dólares de la misma cuenta (se muestra si no es cero).
+  final double usdAmount;
   final bool isSelected;
   final IconData icon;
   final Color color;
@@ -16,6 +19,7 @@ class AccountItem extends StatelessWidget {
     super.key,
     required this.name,
     required this.amount,
+    this.usdAmount = 0,
     this.currency = 'DOP',
     required this.isSelected,
     required this.icon,
@@ -77,7 +81,7 @@ class AccountItem extends StatelessWidget {
             const SizedBox(height: 2), // Un pequeño espacio
             // 💡 3. Nuevo Text para el Balance
             Text(
-              "$currency ${NumberFormat("#,##0", "en_US").format(amount)}",
+              "DOP ${NumberFormat("#,##0", "en_US").format(amount)}",
               style: GoogleFonts.quicksand(
                 fontSize: 9, // Letra un poco más pequeña que el título
                 fontWeight: FontWeight.w700,
@@ -86,6 +90,17 @@ class AccountItem extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+            if (usdAmount != 0)
+              Text(
+                "USD ${NumberFormat("#,##0", "en_US").format(usdAmount)}",
+                style: GoogleFonts.quicksand(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? const Color(0xFF1F2937) : Colors.grey[400],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
           ],
         ),
       ),

@@ -9,9 +9,14 @@ class AccountEntity {
   final IconData icon;
   final Color color;
   final AccountType type;
+  /// Saldo en pesos (DOP) de la cuenta.
   final double balance;
 
-  /// Moneda de la cuenta ('DOP', 'USD'…). El saldo está en esta moneda.
+  /// Saldo en dólares (USD) de la misma cuenta.
+  final double usdBalance;
+
+  /// Moneda principal heredada (etiqueta de la cuenta de ahorro). Los saldos
+  /// reales son [balance] (DOP) y [usdBalance] (USD).
   final String currency;
 
   /// Cuenta donde aterriza el ahorro de las metas.
@@ -35,6 +40,7 @@ class AccountEntity {
     required this.color,
     required this.type,
     required this.balance,
+    this.usdBalance = 0,
     this.currency = 'DOP',
     this.isSavings = false,
     required this.isPrivate,

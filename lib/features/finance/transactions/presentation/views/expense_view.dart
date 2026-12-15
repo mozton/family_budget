@@ -12,6 +12,8 @@ import 'package:family_budget/features/finance/categories/presentation/bloc/cate
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_state.dart';
 import 'package:family_budget/features/finance/categories/presentation/utils/categories_dialogs.dart';
 import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';
+import 'package:family_budget/core/currency/currency.dart';
+import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_state.dart';
@@ -34,6 +36,7 @@ class _ExpenseViewState extends State<ExpenseView> {
   final TextEditingController noteController = TextEditingController();
   DateTime dateTime = DateTime.now();
   bool isPrivate = false;
+  String currency = Currencies.dop;
 
   AccountEntity? selectedAccount;
   CategoryEntity? selectedCategory;
@@ -45,6 +48,7 @@ class _ExpenseViewState extends State<ExpenseView> {
       amountController.clear();
       noteController.clear();
       isPrivate = false;
+      currency = Currencies.dop;
       selectedAccount = null;
       selectedCategory = null;
       FocusScope.of(context).unfocus();
@@ -105,6 +109,11 @@ class _ExpenseViewState extends State<ExpenseView> {
                   TextfieldAmountInput(
                     color: const Color(0xFFF87171),
                     controller: amountController,
+                  ),
+                  const SizedBox(height: 15),
+                  CurrencySelector(
+                    selected: currency,
+                    onChanged: (code) => setState(() => currency = code),
                   ),
                   const SizedBox(height: 20),
 
@@ -187,6 +196,7 @@ class _ExpenseViewState extends State<ExpenseView> {
                       context.read<TransactionBloc>().add(
                         AddExpenseEvent(
                           amount: amount,
+                          currency: currency,
                           note: noteController.text,
                           date: dateTime,
                           isPrivate: isPrivate,

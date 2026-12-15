@@ -13,6 +13,7 @@ import 'package:family_budget/features/finance/transactions/presentation/bloc/tr
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_state.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/generic_button.dart';
+import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
 import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
 import 'package:intl/intl.dart';
@@ -41,6 +42,11 @@ class _TransferViewState extends State<TransferView> {
 
   AccountEntity? fromAccount;
   AccountEntity? toAccount;
+
+  /// Con dos saldos por cuenta, la moneda de origen y la de destino se eligen
+  /// aquí: si son distintas hay cambio de moneda y se pide el monto a recibir.
+  String fromCurrency = Currencies.dop;
+  String toCurrency = Currencies.dop;
   bool _saving = false;
   int _mutationAtSave = 0;
 
@@ -54,19 +60,14 @@ class _TransferViewState extends State<TransferView> {
     });
   }
 
-  bool get _isCrossCurrency =>
-      fromAccount != null &&
-      toAccount != null &&
-      fromAccount!.currency != toAccount!.currency;
+  bool get _isCrossCurrency => fromCurrency != toCurrency;
 
   double? get _suggestedToAmount {
     if (!_isCrossCurrency) return null;
     final amount = parseAmount(amountController.text);
     final rate = _usdToDop;
     if (amount <= 0 || rate == null || rate <= 0) return null;
-    return fromAccount!.currency == Currencies.usd
-        ? amount * rate
-        : amount / rate;
+    return fromCurrency == Currencies.usd ? amount * rate : amount / rate;
   }
 
   /// Rellena el monto de destino con la conversión de la tasa del día.
@@ -80,6 +81,16 @@ class _TransferViewState extends State<TransferView> {
     toAmountController.text = text;
   }
 
+  /// Al cambiar de moneda: si dejan de ser distintas, sobra el monto destino.
+  void _onCurrencyChanged() {
+    _lastSuggestedToAmount = null;
+    if (!_isCrossCurrency) {
+      toAmountController.clear();
+    } else {
+      _updateSuggestedToAmount();
+    }
+  }
+
   void _resetData(BuildContext context) {
     setState(() {
       amountController.clear();
@@ -88,6 +99,9 @@ class _TransferViewState extends State<TransferView> {
       isPrivate = false;
       fromAccount = null;
       toAccount = null;
+      fromCurrency = Currencies.dop;
+      toCurrency = Currencies.dop;
+      _lastSuggestedToAmount = null;
       FocusScope.of(context).unfocus();
     });
   }
@@ -168,6 +182,16 @@ class _TransferViewState extends State<TransferView> {
                 ),
 
                 const SizedBox(height: 15),
+                CurrencySelector(
+                  title: 'MONEDA DE ORIGEN',
+                  selected: fromCurrency,
+                  onChanged: (code) => setState(() {
+                    fromCurrency = code;
+                    _onCurrencyChanged();
+                  }),
+                ),
+
+                const SizedBox(height: 15),
                 const SelectionTitle(title: 'Transferir a'),
                 const SizedBox(height: 10),
                 AccountSelector(
@@ -186,11 +210,21 @@ class _TransferViewState extends State<TransferView> {
                   },
                 ),
 
+                const SizedBox(height: 15),
+                CurrencySelector(
+                  title: 'MONEDA DE DESTINO',
+                  selected: toCurrency,
+                  onChanged: (code) => setState(() {
+                    toCurrency = code;
+                    _onCurrencyChanged();
+                  }),
+                ),
+
                 if (_isCrossCurrency) ...[
                   const SizedBox(height: 15),
                   CustomLabeledTextField(
                     label:
-                        'Monto a recibir (${toAccount!.currency})',
+                        'Monto a recibir ($toCurrency)',
                     hint: 'Se calcula con la tasa del día',
                     controller: toAmountController,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -239,7 +273,9 @@ class _TransferViewState extends State<TransferView> {
                       _showError('Selecciona la cuenta de destino');
                       return;
                     }
-                    if (fromAccount!.id == toAccount!.id) {
+                    // Misma cuenta solo tiene sentido para cambiar de moneda
+                    // (comprar dólares o venderlos dentro de la misma cuenta).
+                    if (fromAccount!.id == toAccount!.id && !_isCrossCurrency) {
                       _showError(
                         'Origen y destino no pueden ser la misma cuenta',
                       );
@@ -273,6 +309,7 @@ class _TransferViewState extends State<TransferView> {
                     context.read<TransactionBloc>().add(
                       AddTransferEvent(
                         amount: amount,
+                        currency: fromCurrency,
                         toAmount: toAmount,
                         note: noteController.text,
                         date: dateTime,

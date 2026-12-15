@@ -23,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   /// Borra la caché financiera local, incluida la cola de salida.
   ///
@@ -170,6 +170,16 @@ class AppDatabase extends _$AppDatabase {
         if (from >= 5) {
           await migrator.addColumn(goals, goals.currency);
         }
+      }
+
+      if (from < 10) {
+        // Dos saldos por cuenta. Las cuentas que estaban en dólares mueven su
+        // saldo a `usd_balance` y dejan `balance` (pesos) en cero.
+        await migrator.addColumn(accounts, accounts.usdBalance);
+        await customStatement(
+          "UPDATE accounts SET usd_balance = balance, balance = 0 "
+          "WHERE currency = 'USD'",
+        );
       }
     },
   );

@@ -3,7 +3,6 @@ import 'package:family_budget/core/widgets/color_picker.dart';
 import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
-import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
 import 'package:family_budget/features/finance/accounts/presentation/widgets/widget_type_option.dart';
 import 'package:flutter/material.dart';
@@ -25,20 +24,22 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _balanceController;
+  late TextEditingController _usdBalanceController;
   Color? _color;
   late AccountType _currentSelectedType;
-  late String _currency;
   late bool _isPrivate;
 
   @override
   void initState() {
     super.initState();
     _currentSelectedType = widget.account.type;
-    _currency = widget.account.currency;
     _isPrivate = widget.account.isPrivate;
     _nameController = TextEditingController(text: widget.account.name);
     _balanceController = TextEditingController(
       text: widget.account.balance.toString(),
+    );
+    _usdBalanceController = TextEditingController(
+      text: widget.account.usdBalance.toString(),
     );
   }
 
@@ -46,6 +47,7 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
   void dispose() {
     _nameController.dispose();
     _balanceController.dispose();
+    _usdBalanceController.dispose();
     super.dispose();
   }
 
@@ -100,13 +102,6 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                     initialType: _currentSelectedType,
                   ),
                   const SizedBox(height: 20),
-                  CurrencySelector(
-                    selected: _currency,
-                    onChanged: (code) => setState(() => _currency = code),
-                  ),
-
-                  SizedBox(height: 15),
-
                   ColorPicker(
                     title: 'Color de la cuenta',
                     initialColor: widget.account.color,
@@ -125,13 +120,21 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                   ),
                   const SizedBox(height: 15),
 
-                  // Saldo Inicial
+                  // Dos saldos: la misma cuenta puede tener pesos y dólares.
                   CustomLabeledTextField(
-                    // El saldo vive en la moneda de la cuenta: si es USD, este
-                    // campo está en dólares (no hay un segundo campo en pesos).
-                    label: 'Saldo / Balance ($_currency)',
-                    hint: '$_currency 0.00',
+                    label: 'Saldo en pesos (DOP)',
+                    hint: 'DOP 0.00',
                     controller: _balanceController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      signed: true,
+                      decimal: true,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  CustomLabeledTextField(
+                    label: 'Saldo en dólares (USD)',
+                    hint: 'USD 0.00',
+                    controller: _usdBalanceController,
                     keyboardType: const TextInputType.numberWithOptions(
                       signed: true,
                       decimal: true,
@@ -168,7 +171,8 @@ class _EditAccountScreenState extends State<EditAccountScreen> {
                           color: _color ?? widget.account.color,
                           type: _currentSelectedType,
                           balance: parseAmount(_balanceController.text),
-                          currency: _currency,
+                          usdBalance: parseAmount(_usdBalanceController.text),
+                          currency: widget.account.currency,
                           // Se conservan las marcas de la cuenta: sin esto,
                           // editar «Ahorros» la dejaría de serlo.
                           isSavings: widget.account.isSavings,

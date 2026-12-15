@@ -9,10 +9,14 @@ class CurrencySelector extends StatelessWidget {
   final String selected;
   final ValueChanged<String> onChanged;
 
+  /// Título sobre los dos botones; por defecto «MONEDA».
+  final String title;
+
   const CurrencySelector({
     super.key,
     required this.selected,
     required this.onChanged,
+    this.title = 'MONEDA',
   });
 
   static const _purple = Color(0xFF9333EA);
@@ -23,7 +27,7 @@ class CurrencySelector extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'MONEDA',
+          title,
           style: GoogleFonts.quicksand(
             fontSize: 10,
             fontWeight: FontWeight.bold,

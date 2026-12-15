@@ -138,12 +138,16 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    final usdBalance = accounts
-        .where((account) => account.currency == Currencies.usd)
-        .fold<double>(0, (sum, account) => sum + account.balance);
+    // Cada cuenta tiene saldo en pesos y en dólares; el total los junta en DOP
+    // con la tasa vigente (y muestra la parte en dólares aparte).
+    final usdBalance = accounts.fold<double>(
+      0,
+      (sum, account) => sum + account.usdBalance,
+    );
     final totalBalance = accounts.fold<double>(
       0,
-      (sum, account) => sum + toDop(account.balance, account.currency),
+      (sum, account) =>
+          sum + account.balance + toDop(account.usdBalance, Currencies.usd),
     );
     // Solo cuentan las categorías de gasto con presupuesto real: una categoría
     // con objetivo 0 (o vacío) no está presupuestada y no debe mover el avance.

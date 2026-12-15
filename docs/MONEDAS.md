@@ -1,30 +1,46 @@
 # Monedas (DOP / USD) — modelo y estado
 
-Documento vivo de la función "cuentas en dólares". Actualizado: **2026-12-15** (fases 1-5).
+Documento vivo de la función "monedas (DOP / USD)". Actualizado: **2026-12-15** (fases 1-6).
 
 ## Idea en una línea
 
-**La moneda es de la cuenta, no del gasto ni de la categoría.** El saldo de una
-cuenta vive en su moneda; lo único que se convierte a DOP es lo que se **muestra**
-y lo que se **compara** con el presupuesto.
+**Cada cuenta tiene dos saldos: pesos (DOP) y dólares (USD).** El movimiento
+elige en qué moneda va (en gastos e ingresos, en el formulario; en
+transferencias, moneda de origen y de destino), y solo se convierte a DOP lo que
+se **muestra** y lo que se **compara** con el presupuesto. La categoría no tiene
+moneda.
 
 ## Modelo
 
 ```
-accounts                          transactions
+accounts (v10)                      transactions
 ┌────────────────────────┐        ┌──────────────────────────────────────────┐
-│ id / remoteId           │        │ amount    (en la moneda de la cuenta)     │
-│ name, type, icon, color │        │ from/toAccount, category, goalRemoteId    │
-│ currency  DOP | USD  v6 │        │ ...                                        │
-│ balance   (en SU moneda)│        └──────────────────────────────────────────┘
-│ isSavings, isPrivate…   │
+│ id / remoteId           │        │ amount   (en la moneda del movimiento)    │
+│ name, type, icon, color │        │ currency DOP | USD · fxRate · fxDate      │
+│ balance     saldo DOP   │        │ toAmount (si cambia de moneda)            │
+│ usdBalance  saldo USD   │        │ from/toAccount, category, goalRemoteId    │
+│ isSavings, isPrivate…   │        └──────────────────────────────────────────┘
 └────────────────────────┘
 vaults.currency = moneda base (DOP)        categories.targetAmount = en DOP
 ```
 
-- `accounts.currency` (esquema **v6**): `'DOP'` por defecto; `'USD'` para cuentas
-  en dólares. El esquema admite cualquier código ISO; la UI ofrece DOP y USD.
-- La cuenta «Ahorros» de las metas se crea en DOP (no se toca).
+- **v10 (fase 6)**: `accounts.usd_balance`. Cada cuenta tiene saldo en DOP
+  (`balance`) y en USD (`usd_balance`): una tarjeta o banco guarda los dos a la
+  vez. La migración pasa el saldo de las cuentas que estaban en `'USD'` a
+  `usd_balance` y deja `balance` en 0. El campo `currency` queda solo como
+  etiqueta de la cuenta de ahorro de cada moneda.
+- **Gastos e ingresos**: el formulario trae selector de moneda; ese importe
+  mueve el saldo de esa moneda en la cuenta.
+- **Transferencias**: se eligen *moneda de origen* y *moneda de destino*. Si son
+  distintas hay cambio de moneda (`to_amount` obligatorio, tasa sugerida del
+  día) y se permite **la misma cuenta** (comprar/vender dólares dentro de ella).
+  Si son iguales, mueve ese saldo en las dos cuentas y no guarda `to_amount`.
+- **Metas**: la cuenta «Ahorros» (DOP) y «Ahorros USD» se siguen creando por
+  moneda; el aporte/retiro va en la moneda de la meta y mueve ese saldo de la
+  cuenta elegida (cualquiera puede tener ambos). Lo valida la transferencia
+  («Saldo insuficiente en "X" (USD)…»).
+- `accounts.currency` (esquema **v6**): etiqueta heredada; ya no decide la
+  moneda de los movimientos.
 - **v7 (fase 3)**: cada movimiento guarda su moneda y la tasa usada
   (`transactions.currency`, `fx_rate`, `fx_date`). La moneda se toma de la
   cuenta y la tasa se **congela** al registrarlo; editarlo conserva la tasa
@@ -80,6 +96,11 @@ del proyecto.
   (saldos por moneda), el rechazo sin monto de destino, y que una transferencia
   de la misma moneda no guarde `to_amount`.
 - `test/database_v9_migration_test.dart`: v8→v9 (metas existentes en DOP).
+- `test/database_v10_migration_test.dart`: v9→v10 (cuenta en dólares → su saldo
+  pasa a `usd_balance`).
+- `test/transaction_currency_test.dart`: gasto en USD mueve `usd_balance` (no
+  `balance`), cambio de moneda dentro de la misma cuenta, transferencia en USD
+  mueve los dos saldos USD, editar conserva la tasa.
 - `test/goal_contribution_test.dart`: meta en USD usa (y crea) «Ahorros USD»,
   no toca el ahorro en pesos, y rechaza aportes desde cuentas en otra moneda.
 - `test/transaction_currency_test.dart`: sellado USD/DOP, edición conserva la

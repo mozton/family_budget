@@ -119,6 +119,18 @@ class $AccountsTable extends Accounts
     requiredDuringInsert: false,
     defaultValue: const Constant(0.0),
   );
+  static const VerificationMeta _usdBalanceMeta = const VerificationMeta(
+    'usdBalance',
+  );
+  @override
+  late final GeneratedColumn<double> usdBalance = GeneratedColumn<double>(
+    'usd_balance',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
   static const VerificationMeta _currencyMeta = const VerificationMeta(
     'currency',
   );
@@ -205,6 +217,7 @@ class $AccountsTable extends Accounts
     colorValue,
     type,
     balance,
+    usdBalance,
     currency,
     isSavings,
     isPrivate,
@@ -284,6 +297,12 @@ class $AccountsTable extends Accounts
       context.handle(
         _balanceMeta,
         balance.isAcceptableOrUnknown(data['balance']!, _balanceMeta),
+      );
+    }
+    if (data.containsKey('usd_balance')) {
+      context.handle(
+        _usdBalanceMeta,
+        usdBalance.isAcceptableOrUnknown(data['usd_balance']!, _usdBalanceMeta),
       );
     }
     if (data.containsKey('currency')) {
@@ -377,6 +396,10 @@ class $AccountsTable extends Accounts
         DriftSqlType.double,
         data['${effectivePrefix}balance'],
       )!,
+      usdBalance: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}usd_balance'],
+      )!,
       currency: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}currency'],
@@ -427,8 +450,13 @@ class AccountData extends DataClass implements Insertable<AccountData> {
   final int type;
   final double balance;
 
-  /// Moneda de la cuenta ('DOP', 'USD'...). El saldo vive en esta moneda; la
-  /// conversión a la moneda base solo se hace para mostrar y comparar.
+  /// Saldo en dólares de la misma cuenta. Una tarjeta puede tener saldo en
+  /// pesos ([balance]) y en dólares ([usdBalance]) a la vez.
+  final double usdBalance;
+
+  /// Moneda "principal" heredada. Desde v10 cada cuenta tiene saldo en DOP
+  /// ([balance]) y en USD ([usdBalance]); esta columna se conserva para la
+  /// cuenta de ahorro de cada moneda y por compatibilidad de datos.
   final String currency;
 
   /// Cuenta donde aterriza el ahorro de las metas.
@@ -452,6 +480,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     required this.colorValue,
     required this.type,
     required this.balance,
+    required this.usdBalance,
     required this.currency,
     required this.isSavings,
     required this.isPrivate,
@@ -480,6 +509,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     map['color_value'] = Variable<int>(colorValue);
     map['type'] = Variable<int>(type);
     map['balance'] = Variable<double>(balance);
+    map['usd_balance'] = Variable<double>(usdBalance);
     map['currency'] = Variable<String>(currency);
     map['is_savings'] = Variable<bool>(isSavings);
     map['is_private'] = Variable<bool>(isPrivate);
@@ -505,6 +535,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
       colorValue: Value(colorValue),
       type: Value(type),
       balance: Value(balance),
+      usdBalance: Value(usdBalance),
       currency: Value(currency),
       isSavings: Value(isSavings),
       isPrivate: Value(isPrivate),
@@ -532,6 +563,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
       colorValue: serializer.fromJson<int>(json['colorValue']),
       type: serializer.fromJson<int>(json['type']),
       balance: serializer.fromJson<double>(json['balance']),
+      usdBalance: serializer.fromJson<double>(json['usdBalance']),
       currency: serializer.fromJson<String>(json['currency']),
       isSavings: serializer.fromJson<bool>(json['isSavings']),
       isPrivate: serializer.fromJson<bool>(json['isPrivate']),
@@ -556,6 +588,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
       'colorValue': serializer.toJson<int>(colorValue),
       'type': serializer.toJson<int>(type),
       'balance': serializer.toJson<double>(balance),
+      'usdBalance': serializer.toJson<double>(usdBalance),
       'currency': serializer.toJson<String>(currency),
       'isSavings': serializer.toJson<bool>(isSavings),
       'isPrivate': serializer.toJson<bool>(isPrivate),
@@ -576,6 +609,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     int? colorValue,
     int? type,
     double? balance,
+    double? usdBalance,
     String? currency,
     bool? isSavings,
     bool? isPrivate,
@@ -593,6 +627,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     colorValue: colorValue ?? this.colorValue,
     type: type ?? this.type,
     balance: balance ?? this.balance,
+    usdBalance: usdBalance ?? this.usdBalance,
     currency: currency ?? this.currency,
     isSavings: isSavings ?? this.isSavings,
     isPrivate: isPrivate ?? this.isPrivate,
@@ -618,6 +653,9 @@ class AccountData extends DataClass implements Insertable<AccountData> {
           : this.colorValue,
       type: data.type.present ? data.type.value : this.type,
       balance: data.balance.present ? data.balance.value : this.balance,
+      usdBalance: data.usdBalance.present
+          ? data.usdBalance.value
+          : this.usdBalance,
       currency: data.currency.present ? data.currency.value : this.currency,
       isSavings: data.isSavings.present ? data.isSavings.value : this.isSavings,
       isPrivate: data.isPrivate.present ? data.isPrivate.value : this.isPrivate,
@@ -640,6 +678,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
           ..write('colorValue: $colorValue, ')
           ..write('type: $type, ')
           ..write('balance: $balance, ')
+          ..write('usdBalance: $usdBalance, ')
           ..write('currency: $currency, ')
           ..write('isSavings: $isSavings, ')
           ..write('isPrivate: $isPrivate, ')
@@ -662,6 +701,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
     colorValue,
     type,
     balance,
+    usdBalance,
     currency,
     isSavings,
     isPrivate,
@@ -683,6 +723,7 @@ class AccountData extends DataClass implements Insertable<AccountData> {
           other.colorValue == this.colorValue &&
           other.type == this.type &&
           other.balance == this.balance &&
+          other.usdBalance == this.usdBalance &&
           other.currency == this.currency &&
           other.isSavings == this.isSavings &&
           other.isPrivate == this.isPrivate &&
@@ -702,6 +743,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
   final Value<int> colorValue;
   final Value<int> type;
   final Value<double> balance;
+  final Value<double> usdBalance;
   final Value<String> currency;
   final Value<bool> isSavings;
   final Value<bool> isPrivate;
@@ -719,6 +761,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     this.colorValue = const Value.absent(),
     this.type = const Value.absent(),
     this.balance = const Value.absent(),
+    this.usdBalance = const Value.absent(),
     this.currency = const Value.absent(),
     this.isSavings = const Value.absent(),
     this.isPrivate = const Value.absent(),
@@ -737,6 +780,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     required int colorValue,
     required int type,
     this.balance = const Value.absent(),
+    this.usdBalance = const Value.absent(),
     this.currency = const Value.absent(),
     this.isSavings = const Value.absent(),
     this.isPrivate = const Value.absent(),
@@ -760,6 +804,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     Expression<int>? colorValue,
     Expression<int>? type,
     Expression<double>? balance,
+    Expression<double>? usdBalance,
     Expression<String>? currency,
     Expression<bool>? isSavings,
     Expression<bool>? isPrivate,
@@ -778,6 +823,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
       if (colorValue != null) 'color_value': colorValue,
       if (type != null) 'type': type,
       if (balance != null) 'balance': balance,
+      if (usdBalance != null) 'usd_balance': usdBalance,
       if (currency != null) 'currency': currency,
       if (isSavings != null) 'is_savings': isSavings,
       if (isPrivate != null) 'is_private': isPrivate,
@@ -798,6 +844,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     Value<int>? colorValue,
     Value<int>? type,
     Value<double>? balance,
+    Value<double>? usdBalance,
     Value<String>? currency,
     Value<bool>? isSavings,
     Value<bool>? isPrivate,
@@ -816,6 +863,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
       colorValue: colorValue ?? this.colorValue,
       type: type ?? this.type,
       balance: balance ?? this.balance,
+      usdBalance: usdBalance ?? this.usdBalance,
       currency: currency ?? this.currency,
       isSavings: isSavings ?? this.isSavings,
       isPrivate: isPrivate ?? this.isPrivate,
@@ -860,6 +908,9 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
     if (balance.present) {
       map['balance'] = Variable<double>(balance.value);
     }
+    if (usdBalance.present) {
+      map['usd_balance'] = Variable<double>(usdBalance.value);
+    }
     if (currency.present) {
       map['currency'] = Variable<String>(currency.value);
     }
@@ -894,6 +945,7 @@ class AccountsCompanion extends UpdateCompanion<AccountData> {
           ..write('colorValue: $colorValue, ')
           ..write('type: $type, ')
           ..write('balance: $balance, ')
+          ..write('usdBalance: $usdBalance, ')
           ..write('currency: $currency, ')
           ..write('isSavings: $isSavings, ')
           ..write('isPrivate: $isPrivate, ')
@@ -4457,6 +4509,7 @@ typedef $$AccountsTableCreateCompanionBuilder =
       required int colorValue,
       required int type,
       Value<double> balance,
+      Value<double> usdBalance,
       Value<String> currency,
       Value<bool> isSavings,
       Value<bool> isPrivate,
@@ -4476,6 +4529,7 @@ typedef $$AccountsTableUpdateCompanionBuilder =
       Value<int> colorValue,
       Value<int> type,
       Value<double> balance,
+      Value<double> usdBalance,
       Value<String> currency,
       Value<bool> isSavings,
       Value<bool> isPrivate,
@@ -4541,6 +4595,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<double> get balance => $composableBuilder(
     column: $table.balance,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get usdBalance => $composableBuilder(
+    column: $table.usdBalance,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4634,6 +4693,11 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get usdBalance => $composableBuilder(
+    column: $table.usdBalance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get currency => $composableBuilder(
     column: $table.currency,
     builder: (column) => ColumnOrderings(column),
@@ -4711,6 +4775,11 @@ class $$AccountsTableAnnotationComposer
   GeneratedColumn<double> get balance =>
       $composableBuilder(column: $table.balance, builder: (column) => column);
 
+  GeneratedColumn<double> get usdBalance => $composableBuilder(
+    column: $table.usdBalance,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get currency =>
       $composableBuilder(column: $table.currency, builder: (column) => column);
 
@@ -4771,6 +4840,7 @@ class $$AccountsTableTableManager
                 Value<int> colorValue = const Value.absent(),
                 Value<int> type = const Value.absent(),
                 Value<double> balance = const Value.absent(),
+                Value<double> usdBalance = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<bool> isSavings = const Value.absent(),
                 Value<bool> isPrivate = const Value.absent(),
@@ -4788,6 +4858,7 @@ class $$AccountsTableTableManager
                 colorValue: colorValue,
                 type: type,
                 balance: balance,
+                usdBalance: usdBalance,
                 currency: currency,
                 isSavings: isSavings,
                 isPrivate: isPrivate,
@@ -4807,6 +4878,7 @@ class $$AccountsTableTableManager
                 required int colorValue,
                 required int type,
                 Value<double> balance = const Value.absent(),
+                Value<double> usdBalance = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<bool> isSavings = const Value.absent(),
                 Value<bool> isPrivate = const Value.absent(),
@@ -4824,6 +4896,7 @@ class $$AccountsTableTableManager
                 colorValue: colorValue,
                 type: type,
                 balance: balance,
+                usdBalance: usdBalance,
                 currency: currency,
                 isSavings: isSavings,
                 isPrivate: isPrivate,

@@ -27,7 +27,7 @@ Estado del código: **estable y verificado**.
 | Comprobación | Resultado |
 |---|---|
 | `dart analyze` | **0 errores, 0 warnings** (11 avisos informativos preexistentes) |
-| `flutter test` | **154/154** en verde (34 archivos de prueba) |
+| `flutter test` | **156/156** en verde (35 archivos de prueba) |
 | Build iOS **device release** | OK · `Runner.app` **51.5 MB** (antes 745 MB) |
 | Build iOS **device debug** | 16m13s en frío · **~50 s en caliente** |
 | App instalada en iPhone 14 Pro | `nidoa 1.0.0 (1)` — bundle `familyBudget.com` |
@@ -160,6 +160,10 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   recibir» editable cuando las cuentas son de monedas distintas.
 - **Perfil → Tasa del dólar**: pantalla para ver la tasa vigente, actualizarla,
   fijar una manual y volver a la de la API.
+- **Cuenta con dos saldos (esquema v10)**: `accounts.usd_balance`; cada cuenta
+  tiene saldo en DOP y en USD. Gastos/ingresos eligen moneda; las transferencias
+  eligen moneda de origen y destino (cambio de moneda permitido en la misma
+  cuenta). Metas en USD mueven el saldo USD de cualquier cuenta.
 - **Privacidad de cuentas y categorías (Fase 5B)**: `isPrivate` funciona
   igual que en los movimientos, con reglas desplegadas el 2026-12-15.
 - **v9 (fase 5)**: `goals.currency`; una cuenta de ahorro por moneda
@@ -187,7 +191,9 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
    repetir `1.0.0 (N)`).
 3. **Monedas — siguiente** (ver `docs/MONEDAS.md`): reportes en dos monedas; un
    movimiento en USD sin tasa (`fxRate` 1, anterior a v7) se cuenta 1:1 en el
-   chip de resumen de Movimientos.
+   chip de resumen de Movimientos. Las tarjetas de cuenta y el selector muestran
+   los dos saldos; el detalle de meta solo muestra el saldo de la moneda de la
+   meta.
 4. **App Store** (ver `docs/APP_STORE.md`): publicar la política (GitHub Pages),
    cuenta demo, capturas, DSA (estado de comerciante), metadatos, y comprobar
    si el build llegó a revisión. TestFlight interno: los probadores son usuarios

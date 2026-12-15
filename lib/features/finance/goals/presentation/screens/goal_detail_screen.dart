@@ -306,19 +306,14 @@ class GoalDetailScreen extends StatelessWidget {
         .read<AccountBloc>()
         .state
         .accounts
-        .where(
-          (account) =>
-              !account.isSavings &&
-              !account.isDeleted &&
-              account.currency == goal.currency,
-        )
+        .where((account) => !account.isSavings && !account.isDeleted)
         .toList(growable: false);
 
     if (accounts.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Necesitas una cuenta en ${goal.currency} para mover dinero a la meta.',
+            'Necesitas una cuenta para mover dinero a la meta.',
           ),
           backgroundColor: const Color(0xFFEF4444),
         ),
@@ -694,7 +689,7 @@ class _MovementSheetState extends State<_MovementSheet> {
                           ),
                           const Spacer(),
                           Text(
-                            '${account.currency} ${NumberFormat('#,##0.00', 'en_US').format(account.balance)}',
+                            '${widget.goal.currency} ${NumberFormat('#,##0.00', 'en_US').format(widget.goal.currency == 'USD' ? account.usdBalance : account.balance)}',
                             style: GoogleFonts.quicksand(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,

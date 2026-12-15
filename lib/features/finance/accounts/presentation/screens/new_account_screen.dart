@@ -5,7 +5,6 @@ import 'package:family_budget/features/finance/accounts/domain/entities/account_
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
 import 'package:family_budget/core/currency/currency.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
-import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,9 +22,9 @@ class NewAccountScreen extends StatefulWidget {
 class _NewAccountScreenState extends State<NewAccountScreen> {
   final TextEditingController nameController = TextEditingController();
   final TextEditingController balanceController = TextEditingController();
+  final TextEditingController usdBalanceController = TextEditingController();
   Color accountColor = Colors.grey;
   AccountType selectedType = AccountType.bank;
-  String selectedCurrency = Currencies.dop;
   bool isPrivate = false;
 
   final Color primaryPurple = const Color(0xFF9333EA);
@@ -34,6 +33,7 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
   void dispose() {
     nameController.dispose();
     balanceController.dispose();
+    usdBalanceController.dispose();
     super.dispose();
   }
 
@@ -57,9 +57,9 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
 
   void _saveAccount() {
     final name = nameController.text.trim();
-    if (name.isEmpty || balanceController.text.trim().isEmpty) {
+    if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor llena todos los campos')),
+        const SnackBar(content: Text('Escribe un nombre para la cuenta')),
       );
       return;
     }
@@ -70,7 +70,8 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
       name: name,
       type: selectedType,
       balance: parseAmount(balanceController.text),
-      currency: selectedCurrency,
+      usdBalance: parseAmount(usdBalanceController.text),
+      currency: Currencies.dop,
       isPrivate: isPrivate,
       ownerId: '',
       icon: getBackgroundColor(),
@@ -146,11 +147,6 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              CurrencySelector(
-                selected: selectedCurrency,
-                onChanged: (code) => setState(() => selectedCurrency = code),
-              ),
-              SizedBox(height: 15),
               ColorPicker(
                 title: 'Color de la cuenta',
                 initialColor: accountColor,
@@ -165,11 +161,18 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Saldo Inicial
+              // Dos saldos: la misma cuenta puede tener pesos y dólares.
               CustomLabeledTextField(
-                label: 'Saldo / Balance ($selectedCurrency)',
-                hint: '$selectedCurrency 0.00',
+                label: 'Saldo en pesos (DOP)',
+                hint: 'DOP 0.00',
                 controller: balanceController,
+                keyboardType: TextInputType.numberWithOptions(signed: true),
+              ),
+              const SizedBox(height: 15),
+              CustomLabeledTextField(
+                label: 'Saldo en dólares (USD)',
+                hint: 'USD 0.00',
+                controller: usdBalanceController,
                 keyboardType: TextInputType.numberWithOptions(signed: true),
               ),
 
@@ -177,7 +180,7 @@ class _NewAccountScreenState extends State<NewAccountScreen> {
               Text(
                 selectedType == AccountType.creditCard
                     ? "💡 Nota: En tarjetas de crédito, si debes dinero, ingresa el monto en negativo (ej: -500)."
-                    : "💡 Ingresa el dinero actual disponible en esta cuenta.",
+                    : "💡 Ingresa el dinero actual disponible en cada moneda (puedes dejar uno en 0).",
                 style: GoogleFonts.quicksand(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,

@@ -16,6 +16,8 @@ import 'package:family_budget/features/finance/categories/presentation/bloc/cate
 import 'package:family_budget/features/finance/categories/presentation/utils/categories_dialogs.dart';
 
 import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';
+import 'package:family_budget/core/currency/currency.dart';
+import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_state.dart';
@@ -39,6 +41,7 @@ class _IncomeViewState extends State<IncomeView> {
   final TextEditingController noteController = TextEditingController();
   DateTime dateTime = DateTime.now();
   bool isPrivate = false;
+  String currency = Currencies.dop;
 
   // Variables locales para almacenar las entidades seleccionadas
   CategoryEntity? selectedCategory;
@@ -51,6 +54,7 @@ class _IncomeViewState extends State<IncomeView> {
       amountController.clear();
       noteController.clear();
       isPrivate = false;
+      currency = Currencies.dop;
       selectedAccount = null;
       selectedCategory = null;
       FocusScope.of(context).unfocus();
@@ -110,6 +114,11 @@ class _IncomeViewState extends State<IncomeView> {
                   TextfieldAmountInput(
                     color: const Color(0xFF10B981),
                     controller: amountController,
+                  ),
+                  const SizedBox(height: 15),
+                  CurrencySelector(
+                    selected: currency,
+                    onChanged: (code) => setState(() => currency = code),
                   ),
                   const SizedBox(height: 15),
 
@@ -193,6 +202,7 @@ class _IncomeViewState extends State<IncomeView> {
                       context.read<TransactionBloc>().add(
                         AddIncomeEvent(
                           amount: amount,
+                          currency: currency,
                           note: noteController.text,
                           date: dateTime,
                           isPrivate: isPrivate,

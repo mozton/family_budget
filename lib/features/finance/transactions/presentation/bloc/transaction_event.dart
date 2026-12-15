@@ -18,6 +18,9 @@ class LoadTransactionsEvent extends TransactionEvent {
 
 class AddIncomeEvent extends TransactionEvent {
   final double amount;
+
+  /// Moneda del importe (se elige en la pantalla; 'DOP' o 'USD').
+  final String currency;
   final String note;
   final DateTime date;
   final bool isPrivate;
@@ -29,6 +32,7 @@ class AddIncomeEvent extends TransactionEvent {
 
   const AddIncomeEvent({
     required this.amount,
+    this.currency = 'DOP',
     required this.note,
     required this.date,
     required this.isPrivate,
@@ -55,6 +59,9 @@ class AddIncomeEvent extends TransactionEvent {
 
 class AddExpenseEvent extends TransactionEvent {
   final double amount;
+
+  /// Moneda del importe (se elige en la pantalla; 'DOP' o 'USD').
+  final String currency;
   final String note;
   final DateTime date;
   final bool isPrivate;
@@ -66,6 +73,7 @@ class AddExpenseEvent extends TransactionEvent {
 
   const AddExpenseEvent({
     required this.amount,
+    this.currency = 'DOP',
     required this.note,
     required this.date,
     required this.isPrivate,
@@ -93,6 +101,9 @@ class AddExpenseEvent extends TransactionEvent {
 class AddTransferEvent extends TransactionEvent {
   final double amount;
 
+  /// Moneda del monto que sale (y del monto que entra, salvo `toAmount`).
+  final String currency;
+
   /// Monto que recibe la cuenta de destino (solo entre monedas distintas).
   final double? toAmount;
   final String note;
@@ -107,6 +118,7 @@ class AddTransferEvent extends TransactionEvent {
 
   const AddTransferEvent({
     required this.amount,
+    this.currency = 'DOP',
     this.toAmount,
     required this.note,
     required this.date,

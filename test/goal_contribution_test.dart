@@ -44,9 +44,8 @@ void main() {
       vaultId: _vaultId,
     );
 
-    final accountsRepo = _AccountsOverLocal(accountLocal);
     ensureSavings = EnsureSavingsAccount(
-      accounts: accountsRepo,
+      accounts: _AccountsOverLocal(accountLocal),
       ownerId: _userId,
       vaultId: _vaultId,
     );
@@ -54,14 +53,12 @@ void main() {
     final transactions = transactionsRepo;
     contribute = ContributeToGoal(
       transactions: transactions,
-      accounts: accountsRepo,
       ensureSavingsAccount: ensureSavings,
       ownerId: _userId,
       vaultId: _vaultId,
     );
     withdraw = WithdrawFromGoal(
       transactions: transactions,
-      accounts: accountsRepo,
       ensureSavingsAccount: ensureSavings,
       ownerId: _userId,
       vaultId: _vaultId,
@@ -244,7 +241,8 @@ void main() {
         icon: IconData(0xe000),
         color: Color(0xFF1F2937),
         type: AccountType.cash,
-        balance: 300,
+        balance: 0,
+        usdBalance: 300,
         currency: 'USD',
         isPrivate: false,
         ownerId: _userId,
@@ -277,11 +275,12 @@ void main() {
     final ahorroUsd = accounts.where((a) => a.isSavings && a.currency == 'USD');
     expect(ahorroUsd, hasLength(1));
     expect(ahorroUsd.single.name, 'Ahorros USD');
-    expect(ahorroUsd.single.balance, 100);
+    expect(ahorroUsd.single.usdBalance, 100);
 
     // La cuenta en dólares baja en dólares.
     final usd = accounts.firstWhere((a) => a.remoteId == 'account-usd');
-    expect(usd.balance, 200);
+    expect(usd.usdBalance, 200);
+    expect(usd.balance, 0);
 
     // El ahorro en pesos no se toca.
     final ahorroDop = accounts.where(
@@ -294,7 +293,7 @@ void main() {
     expect(actualizada.savedAmount, 100);
   });
 
-  test('una meta en dólares no acepta aportes desde cuentas en pesos',
+  test('una meta en dólares exige saldo en dólares en la cuenta',
       () async {
     await goalLocal.saveGoal(
       const GoalEntity(
@@ -320,8 +319,8 @@ void main() {
       ),
       throwsA(
         predicate(
-          (error) => error.toString().contains('es en USD'),
-          'aviso de moneda de la meta',
+          (error) => error.toString().contains('Saldo insuficiente'),
+          'aviso de saldo en dólares',
         ),
       ),
     );

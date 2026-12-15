@@ -30,10 +30,11 @@ void main() {
     );
 
     final now = DateTime(2026, 12, 14, 9);
+    // Cada cuenta tiene saldo en pesos y en dólares.
     for (final entry in [
-      (_dopAccount, 'Banco', 'DOP', 10000.0),
-      (_dopAccount2, 'Efectivo', 'DOP', 500.0),
-      (_usdAccount, 'Dólares', 'USD', 300.0),
+      (_dopAccount, 'Banco', 'DOP', 10000.0, 0.0),
+      (_dopAccount2, 'Efectivo', 'DOP', 500.0, 0.0),
+      (_usdAccount, 'Dólares', 'USD', 0.0, 300.0),
     ]) {
       await database.into(database.accounts).insert(
         AccountsCompanion.insert(
@@ -43,6 +44,7 @@ void main() {
           colorValue: 0xFF000000,
           type: 1,
           balance: Value(entry.$4),
+          usdBalance: Value(entry.$5),
           currency: Value(entry.$3),
           ownerId: _userId,
           vaultId: const Value(_vaultId),
@@ -58,6 +60,7 @@ void main() {
     required String remoteId,
     required String accountId,
     double amount = 50,
+    String currency = 'DOP',
   }) {
     return ExpenseEntity(
       id: '',
@@ -70,13 +73,13 @@ void main() {
       vaultId: _vaultId,
       accountId: accountId,
       categoryId: '',
+      currency: currency,
     );
   }
 
-  test('un gasto en una cuenta en dólares queda sellado en USD con la tasa',
-      () async {
+  test('un gasto en dólares queda sellado en USD con la tasa', () async {
     await dataSource.saveTransaction(
-      gasto(remoteId: 'tx-usd', accountId: _usdAccount),
+      gasto(remoteId: 'tx-usd', accountId: _usdAccount, currency: 'USD'),
     );
 
     final row = await database.select(database.transactions).getSingle();
@@ -84,11 +87,19 @@ void main() {
     expect(row.fxRate, 62.0);
     expect(row.fxDate, isNotNull);
 
-    // El saldo de la cuenta baja en su moneda (300 USD - 50 USD).
+    // Baja el saldo en dólares de la cuenta (300 USD - 50 USD); el saldo en
+    // pesos no se toca.
     final account = await (database.select(database.accounts)
           ..where((a) => a.remoteId.equals(_usdAccount)))
         .getSingle();
-    expect(account.balance, 250.0);
+    expect(account.usdBalance, 250.0);
+    expect(account.balance, 0.0);
+
+    // El saldo en pesos de la otra cuenta está intacto.
+    final dop = await (database.select(database.accounts)
+          ..where((a) => a.remoteId.equals(_dopAccount)))
+        .getSingle();
+    expect(dop.balance, 10000.0);
   });
 
   test('un gasto en pesos queda con tasa 1 y sin fecha de tasa', () async {
@@ -103,7 +114,11 @@ void main() {
   });
 
   test('editar un gasto en dólares conserva la tasa original', () async {
-    final original = gasto(remoteId: 'tx-usd', accountId: _usdAccount);
+    final original = gasto(
+      remoteId: 'tx-usd',
+      accountId: _usdAccount,
+      currency: 'USD',
+    );
     await dataSource.saveTransaction(original);
     final stored = await database.select(database.transactions).getSingle();
 
@@ -121,6 +136,10 @@ void main() {
     expect(row.amount, 80);
     expect(row.currency, 'USD');
     expect(row.fxRate, 62.0, reason: 'no debe adoptar la tasa de hoy');
+    final account = await (database.select(database.accounts)
+          ..where((a) => a.remoteId.equals(_usdAccount)))
+        .getSingle();
+    expect(account.usdBalance, 220.0);
   });
 
   test('una transferencia entre monedas mueve cada cuenta en su moneda',
@@ -155,29 +174,61 @@ void main() {
           ..where((a) => a.remoteId.equals(_usdAccount)))
         .getSingle();
     expect(dop.balance, 3800.0);
-    expect(usd.balance, 400.0);
+    expect(usd.usdBalance, 400.0);
+    expect(usd.balance, 0.0);
   });
 
-  test('transferencia entre monedas sin monto de destino se rechaza', () async {
+  test('cambiar de moneda dentro de la misma cuenta mueve sus dos saldos',
+      () async {
+    // Comprar dólares con los pesos de la misma cuenta: 6 200 DOP → 100 USD.
+    await dataSource.saveTransaction(
+      TransferEntity(
+        id: '',
+        remoteId: 'tx-convert',
+        amount: 6200,
+        toAmount: 100,
+        note: 'comprar dólares',
+        date: DateTime(2026, 12, 14, 11),
+        isPrivate: false,
+        ownerId: _userId,
+        vaultId: _vaultId,
+        fromAccountId: _dopAccount,
+        toAccountId: _dopAccount,
+      ),
+    );
+
+    final row = await database.select(database.transactions).getSingle();
+    expect(row.currency, 'DOP');
+    expect(row.toAmount, 100.0);
+    expect(row.fxRate, 62.0);
+
+    final account = await (database.select(database.accounts)
+          ..where((a) => a.remoteId.equals(_dopAccount)))
+        .getSingle();
+    expect(account.balance, 3800.0);
+    expect(account.usdBalance, 100.0);
+  });
+
+  test('la misma cuenta sin cambio de moneda se rechaza', () async {
     await expectLater(
       dataSource.saveTransaction(
         TransferEntity(
           id: '',
-          remoteId: 'tx-cross-sin-destino',
-          amount: 6200,
-          note: 'cambiar dólares',
+          remoteId: 'tx-same-account',
+          amount: 100,
+          note: 'misma cuenta',
           date: DateTime(2026, 12, 14, 11),
           isPrivate: false,
           ownerId: _userId,
           vaultId: _vaultId,
           fromAccountId: _dopAccount,
-          toAccountId: _usdAccount,
+          toAccountId: _dopAccount,
         ),
       ),
       throwsA(
         predicate(
-          (error) => error.toString().contains('cuánto recibirá'),
-          'aviso de monto de destino',
+          (error) => error.toString().contains('deben ser diferentes'),
+          'aviso de cuentas iguales',
         ),
       ),
     );
@@ -191,7 +242,6 @@ void main() {
         id: '',
         remoteId: 'tx-same',
         amount: 100,
-        toAmount: 999,
         note: 'entre cuentas en pesos',
         date: DateTime(2026, 12, 14, 11),
         isPrivate: false,
@@ -205,6 +255,17 @@ void main() {
     final row = await database.select(database.transactions).getSingle();
     expect(row.toAmount, isNull, reason: 'misma moneda: no hay monto de destino');
     expect(row.currency, 'DOP');
+    final bank = await (database.select(database.accounts)
+          ..where((a) => a.remoteId.equals(_dopAccount)))
+        .getSingle();
+    final cash = await (database.select(database.accounts)
+          ..where((a) => a.remoteId.equals(_dopAccount2)))
+        .getSingle();
+    expect(bank.balance, 9900.0);
+    expect(cash.balance, 600.0);
+    // Los saldos en dólares no se mueven en una transferencia en pesos.
+    expect(bank.usdBalance, 0.0);
+    expect(cash.usdBalance, 0.0);
   });
 
   test('editar entre monedas conserva el monto de destino', () async {
@@ -252,7 +313,7 @@ void main() {
     final usd = await (database.select(database.accounts)
           ..where((a) => a.remoteId.equals(_usdAccount)))
         .getSingle();
-    expect(usd.balance, 350.0);
+    expect(usd.usdBalance, 350.0);
   });
 
   test('el mapper de Firestore conserva moneda, tasa y fecha de tasa', () {
@@ -292,7 +353,7 @@ void main() {
     expect(old.fxDate, isNull);
   });
 
-  test('AccountEntity por defecto está en DOP', () {
+  test('AccountEntity por defecto está en DOP y sin saldo en dólares', () {
     const account = AccountEntity(
       id: '',
       remoteId: 'a',
@@ -305,5 +366,6 @@ void main() {
       ownerId: _userId,
     );
     expect(account.currency, 'DOP');
+    expect(account.usdBalance, 0);
   });
 }

@@ -192,8 +192,12 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       if (_isCrossCurrency(accounts)) {
         toAmount = parseAmount(_toAmountController.text);
         if (toAmount <= 0) {
-          final to = _accountRef(accounts, _toAccountId)!;
-          _showError('Indica cuánto recibirá ${to.name}');
+          final to = _accountRef(accounts, _toAccountId);
+          _showError(
+            to == null
+                ? 'Indica cuánto recibirá la cuenta destino'
+                : 'Indica cuánto recibirá ${to.name}',
+          );
           return;
         }
       }
@@ -329,24 +333,31 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     return null;
   }
 
-  /// Las cuentas elegidas están en monedas distintas.
+  /// La transferencia guardada es un cambio de moneda (lleva monto destino).
   bool _isCrossCurrency(List<AccountEntity> accounts) {
-    final from = _accountRef(accounts, _fromAccountId);
-    final to = _accountRef(accounts, _toAccountId);
-    return from != null && to != null && from.currency != to.currency;
+    final transaction = widget.transaction;
+    return transaction is TransferEntity && transaction.toAmount != null;
+  }
+
+  /// Moneda que recibe el destino en un cambio de moneda.
+  String _toCurrency() {
+    final transaction = widget.transaction;
+    final from = transaction is TransferEntity ? transaction.currency : 'DOP';
+    return from == 'USD' ? 'DOP' : 'USD';
   }
 
   List<Widget> _buildCrossCurrencyField(BuildContext context) {
     final accounts = context.watch<AccountBloc>().state.accounts;
     if (!_isCrossCurrency(accounts)) return const [];
 
-    final to = _accountRef(accounts, _toAccountId)!;
+    final to = _accountRef(accounts, _toAccountId);
     final text = _toAmountController.text;
+    final toCurrency = _toCurrency();
     return [
       const SizedBox(height: 16),
       CustomLabeledTextField(
-        label: 'Monto a recibir (${to.currency})',
-        hint: 'Cuánto entra en ${to.name}',
+        label: 'Monto a recibir ($toCurrency)',
+        hint: to == null ? 'Cuánto entra en la cuenta destino' : 'Cuánto entra en ${to.name}',
         controller: _toAmountController,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
       ),

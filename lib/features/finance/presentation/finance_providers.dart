@@ -237,7 +237,6 @@ class _FinanceProvidersState extends State<FinanceProviders> {
             deleteGoal: DeleteGoal(_goalRepository),
             contribute: ContributeToGoal(
               transactions: _transactionRepository,
-              accounts: _accountRepository,
               ensureSavingsAccount: EnsureSavingsAccount(
                 accounts: _accountRepository,
                 ownerId: user.uid,
@@ -248,7 +247,6 @@ class _FinanceProvidersState extends State<FinanceProviders> {
             ),
             withdraw: WithdrawFromGoal(
               transactions: _transactionRepository,
-              accounts: _accountRepository,
               ensureSavingsAccount: EnsureSavingsAccount(
                 accounts: _accountRepository,
                 ownerId: user.uid,

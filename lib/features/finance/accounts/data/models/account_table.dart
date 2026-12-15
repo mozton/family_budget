@@ -11,8 +11,13 @@ class Accounts extends Table with SyncMetadataColumns {
   IntColumn get type => integer()();
   RealColumn get balance => real().withDefault(const Constant(0.0))();
 
-  /// Moneda de la cuenta ('DOP', 'USD'...). El saldo vive en esta moneda; la
-  /// conversión a la moneda base solo se hace para mostrar y comparar.
+  /// Saldo en dólares de la misma cuenta. Una tarjeta puede tener saldo en
+  /// pesos ([balance]) y en dólares ([usdBalance]) a la vez.
+  RealColumn get usdBalance => real().withDefault(const Constant(0.0))();
+
+  /// Moneda "principal" heredada. Desde v10 cada cuenta tiene saldo en DOP
+  /// ([balance]) y en USD ([usdBalance]); esta columna se conserva para la
+  /// cuenta de ahorro de cada moneda y por compatibilidad de datos.
   TextColumn get currency => text().withDefault(const Constant('DOP'))();
 
   /// Cuenta donde aterriza el ahorro de las metas.

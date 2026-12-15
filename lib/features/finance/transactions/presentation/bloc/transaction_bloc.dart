@@ -63,6 +63,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
       vaultId: vaultId,
       accountId: event.account.remoteId,
       categoryId: event.category.remoteId,
+      currency: event.currency,
     );
     await _runMutation(
       emit: emit,
@@ -86,6 +87,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
       vaultId: vaultId,
       accountId: event.account.remoteId,
       categoryId: event.category.remoteId,
+      currency: event.currency,
     );
     await _runMutation(
       emit: emit,
@@ -109,6 +111,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
       vaultId: vaultId,
       fromAccountId: event.sourceAccount.remoteId,
       toAccountId: event.destinationAccount.remoteId,
+      currency: event.currency,
       toAmount: event.toAmount,
     );
     await _runMutation(

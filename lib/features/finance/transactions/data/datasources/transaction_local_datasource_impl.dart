@@ -313,51 +313,30 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
     );
   }
 
-  /// Sella moneda y tasa del movimiento según su cuenta.
+  /// Sella la moneda y la tasa del movimiento.
   ///
-  /// La moneda sale de la cuenta (fuente de verdad). La tasa queda congelada
-  /// en el movimiento: si ya venía una (edición), se conserva; si no, se usa
-  /// la vigente `usdToDop`. En pesos, tasa 1 y sin fecha.
+  /// La moneda la elige quien registra el movimiento (el saldo de esa moneda
+  /// es el que se mueve). La tasa queda congelada: si el movimiento ya traía
+  /// una (edición) se conserva; si no, se usa la vigente `usdToDop`.
   Future<TransactionEntity> _stampCurrency(TransactionEntity transaction) async {
-    final accountRef = switch (transaction) {
-      TransferEntity() => transaction.fromAccountId,
-      ExpenseEntity() => transaction.accountId,
-      IncomeEntity() => transaction.accountId,
-      _ => '',
-    };
-    final account = accountRef.isEmpty ? null : await _findAccount(accountRef);
-    final currency = account?.currency ?? transaction.currency;
+    final currency = transaction.currency == Currencies.usd
+        ? Currencies.usd
+        : Currencies.dop;
 
-    // Transferencia entre monedas distintas: el monto de destino y la tasa son
-    // parte del movimiento (el usuario los fija en la pantalla).
-    if (transaction is TransferEntity) {
-      final toAccount = transaction.toAccountId.isEmpty
-          ? null
-          : await _findAccount(transaction.toAccountId);
-      final toAmount = transaction.toAmount;
-
-      if (toAccount != null && toAccount.currency != currency) {
-        if (toAmount != null && toAmount > 0 && transaction.amount > 0) {
-          // La tasa se guarda siempre como DOP por 1 USD.
-          final fxRate = transaction.fxRate > 1
-              ? transaction.fxRate
-              : (currency == Currencies.usd
-                    ? toAmount / transaction.amount
-                    : transaction.amount / toAmount);
-          return transaction.copyWith(
-            currency: currency,
-            fxRate: fxRate,
-            fxDate: transaction.fxDate ?? clock(),
-            toAmount: toAmount,
-          );
-        }
-        return transaction.copyWith(currency: currency);
-      }
-
-      // Misma moneda: un monto de destino suelto no tiene sentido, se anula.
-      if (toAmount != null) {
-        transaction = transaction.withoutToAmount();
-      }
+    if (transaction is TransferEntity && transaction.toAmount != null) {
+      // Cambio de moneda: el destino recibe `toAmount` en la otra moneda.
+      final toAmount = transaction.toAmount!;
+      final fxRate =
+          (transaction.fxRate > 1 || toAmount <= 0 || transaction.amount <= 0)
+          ? (transaction.fxRate > 1 ? transaction.fxRate : 1.0)
+          : (currency == Currencies.usd
+                ? toAmount / transaction.amount
+                : transaction.amount / toAmount);
+      return transaction.copyWith(
+        currency: currency,
+        fxRate: fxRate,
+        fxDate: transaction.fxDate ?? clock(),
+      );
     }
 
     if (currency != Currencies.usd) {
@@ -405,9 +384,17 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
     if (transaction.amount <= 0) {
       throw ArgumentError('El monto debe ser mayor a cero.');
     }
+    if (transaction.currency != Currencies.dop &&
+        transaction.currency != Currencies.usd) {
+      throw ArgumentError('Moneda no soportada: ${transaction.currency}.');
+    }
 
     if (transaction is TransferEntity) {
-      if (transaction.fromAccountId == transaction.toAccountId) {
+      final converting = transaction.toAmount != null;
+      if (converting && transaction.toAmount! <= 0) {
+        throw ArgumentError('El monto a recibir debe ser mayor a cero.');
+      }
+      if (transaction.fromAccountId == transaction.toAccountId && !converting) {
         throw ArgumentError(
           'La cuenta de origen y la de destino deben ser diferentes.',
         );
@@ -415,36 +402,28 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
 
       final fromAccount = await _findAccount(transaction.fromAccountId);
       final toAccount = await _findAccount(transaction.toAccountId);
-
       if (fromAccount == null) {
         throw Exception('La cuenta de origen no existe.');
       }
       if (toAccount == null) {
         throw Exception('La cuenta de destino no existe.');
       }
-      if (fromAccount.id == toAccount.id) {
+      if (fromAccount.id == toAccount.id && !converting) {
         throw ArgumentError(
           'La cuenta de origen y la de destino deben ser diferentes.',
         );
       }
 
-      // Entre monedas distintas hay que decir cuánto recibe la cuenta de
-      // destino: el monto de origen y el de destino no coinciden.
-      if (fromAccount.currency != toAccount.currency) {
-        final receives = transaction.toAmount;
-        if (receives == null || receives <= 0) {
-          throw Exception(
-            'Indica cuánto recibirá la cuenta de destino '
-            '(${toAccount.currency}).',
-          );
-        }
-      }
-
-      final available = roundMoney(fromAccount.balance);
+      // El saldo disponible es el de la moneda del movimiento.
+      final isUsd = transaction.currency == Currencies.usd;
+      final available = roundMoney(
+        isUsd ? fromAccount.usdBalance : fromAccount.balance,
+      );
       final amount = roundMoney(transaction.amount);
       if (available + 0.001 < amount) {
         throw Exception(
-          'Saldo insuficiente en "${fromAccount.name}". '
+          'Saldo insuficiente en "${fromAccount.name}" '
+          '(${transaction.currency}). '
           'Disponible: ${available.toStringAsFixed(2)}, '
           'necesitas: ${amount.toStringAsFixed(2)}.',
         );
@@ -461,10 +440,12 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
     final mustExist = !isReverting;
 
     if (transaction is ExpenseEntity) {
-      // Gasto: baja el saldo de la cuenta y suma al gastado de la categoría.
+      // Gasto: baja el saldo de la cuenta (en su moneda) y suma al gastado de
+      // la categoría.
       await _updateAccountBalance(
         transaction.accountId,
         -transaction.amount * factor,
+        currency: transaction.currency,
         mustExist: mustExist,
       );
       await _updateCategoryAmount(
@@ -477,6 +458,7 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       await _updateAccountBalance(
         transaction.accountId,
         transaction.amount * factor,
+        currency: transaction.currency,
         mustExist: mustExist,
       );
       await _updateCategoryAmount(
@@ -484,26 +466,36 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
         transaction.amount * factor,
       );
     } else if (transaction is TransferEntity) {
-      // Transferencia: mueve el dinero entre cuentas. No toca categorías.
-      // Entre monedas distintas, el destino recibe `toAmount`.
+      // Transferencia: mueve el dinero entre cuentas. Si hay `toAmount`, el
+      // destino recibe en la otra moneda (cambio de moneda).
+      final fromCurrency = transaction.currency;
+      final toCurrency = transaction.toAmount != null
+          ? (fromCurrency == Currencies.usd
+                ? Currencies.dop
+                : Currencies.usd)
+          : fromCurrency;
       final receives = transaction.toAmount ?? transaction.amount;
       await _updateAccountBalance(
         transaction.fromAccountId,
         -transaction.amount * factor,
+        currency: fromCurrency,
         mustExist: mustExist,
       );
       await _updateAccountBalance(
         transaction.toAccountId,
         receives * factor,
+        currency: toCurrency,
         mustExist: mustExist,
       );
     }
   }
 
-  /// Aplica el cambio de saldo y deja la cuenta marcada para publicarse.
+  /// Aplica el cambio de saldo (en la moneda indicada) y deja la cuenta
+  /// marcada para publicarse.
   Future<void> _updateAccountBalance(
     String accountId,
     double amountChange, {
+    required String currency,
     required bool mustExist,
   }) async {
     final account = await _findAccount(accountId);
@@ -515,12 +507,16 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       return;
     }
 
+    final isUsd = currency == Currencies.usd;
+    final current = isUsd ? account.usdBalance : account.balance;
+    final updated = roundMoney(current + amountChange);
     final stamp = nextSyncStamp(account.syncMeta.updatedAt, clock());
     await (database.update(
       database.accounts,
     )..where((a) => a.id.equals(account.id))).write(
       AccountsCompanion(
-        balance: Value(roundMoney(account.balance + amountChange)),
+        balance: Value(isUsd ? account.balance : updated),
+        usdBalance: Value(isUsd ? updated : account.usdBalance),
         updatedAt: Value(epochMillis(stamp)),
         syncStatus: const Value(SyncStatus.pendingUpdate),
       ),

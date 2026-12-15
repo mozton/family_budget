@@ -93,14 +93,12 @@ void main() {
       deleteGoal: DeleteGoal(goals),
       contribute: ContributeToGoal(
         transactions: transactions,
-        accounts: accounts,
         ensureSavingsAccount: ensure,
         ownerId: _userId,
         vaultId: _vaultId,
       ),
       withdraw: WithdrawFromGoal(
         transactions: transactions,
-        accounts: accounts,
         ensureSavingsAccount: ensure,
         ownerId: _userId,
         vaultId: _vaultId,
