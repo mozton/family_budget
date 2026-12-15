@@ -162,7 +162,11 @@ class GoalDetailScreen extends StatelessWidget {
                   )
                 else
                   for (final item in contributions)
-                    _ContributionTile(item: item, savings: savings),
+                    _ContributionTile(
+                      item: item,
+                      savings: savings,
+                      currency: goal.currency,
+                    ),
               ],
             ),
           ),
@@ -302,14 +306,21 @@ class GoalDetailScreen extends StatelessWidget {
         .read<AccountBloc>()
         .state
         .accounts
-        .where((account) => !account.isSavings && !account.isDeleted)
+        .where(
+          (account) =>
+              !account.isSavings &&
+              !account.isDeleted &&
+              account.currency == goal.currency,
+        )
         .toList(growable: false);
 
     if (accounts.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Necesitas una cuenta para mover dinero a la meta.'),
-          backgroundColor: Color(0xFFEF4444),
+        SnackBar(
+          content: Text(
+            'Necesitas una cuenta en ${goal.currency} para mover dinero a la meta.',
+          ),
+          backgroundColor: const Color(0xFFEF4444),
         ),
       );
       return;
@@ -364,8 +375,13 @@ class _Contribution {
 class _ContributionTile extends StatelessWidget {
   final _Contribution item;
   final AccountEntity? savings;
+  final String currency;
 
-  const _ContributionTile({required this.item, required this.savings});
+  const _ContributionTile({
+    required this.item,
+    required this.savings,
+    this.currency = 'DOP',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -416,7 +432,7 @@ class _ContributionTile extends StatelessWidget {
             ),
           ),
           Text(
-            '$sign DOP ${NumberFormat('#,##0.00', 'en_US').format(transaction.amount)}',
+            '$sign $currency ${NumberFormat('#,##0.00', 'en_US').format(transaction.amount)}',
             style: GoogleFonts.quicksand(
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -469,7 +485,7 @@ class _ProgressCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'DOP ${NumberFormat('#,##0.00', 'en_US').format(goal.savedAmount)}',
+                      '${goal.currency} ${NumberFormat('#,##0.00', 'en_US').format(goal.savedAmount)}',
                       style: GoogleFonts.quicksand(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
@@ -507,7 +523,7 @@ class _ProgressCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                'Objetivo DOP '
+                'Objetivo ${goal.currency} '
                 '${NumberFormat('#,##0.00', 'en_US').format(goal.targetAmount)}',
                 style: GoogleFonts.quicksand(
                   fontSize: 11,
@@ -519,7 +535,7 @@ class _ProgressCard extends StatelessWidget {
               Text(
                 goal.isAchieved
                     ? '¡Completada!'
-                    : 'Faltan DOP '
+                    : 'Faltan ${goal.currency} '
                           '${NumberFormat('#,##0.00', 'en_US').format(goal.remaining)}',
                 style: GoogleFonts.quicksand(
                   fontSize: 11,
@@ -709,7 +725,7 @@ class _MovementSheetState extends State<_MovementSheet> {
                 }
               },
               decoration: InputDecoration(
-                labelText: 'Monto (DOP)',
+                labelText: 'Monto (${widget.goal.currency})',
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(

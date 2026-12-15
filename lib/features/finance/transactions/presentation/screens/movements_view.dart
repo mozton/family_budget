@@ -4,6 +4,7 @@ import 'package:family_budget/features/finance/accounts/presentation/bloc/accoun
 import 'package:family_budget/features/finance/categories/domain/entities/category_entity.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
+import 'package:family_budget/core/currency/currency.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/income_entity.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/transaction_entity.dart';
@@ -128,14 +129,24 @@ class MovementsView extends StatelessWidget {
     );
   }
 
+  /// Los chips muestran el equivalente en DOP: cada movimiento en dólares se
+  /// convierte con su tasa congelada. Las filas de abajo siguen mostrando la
+  /// moneda original de cada uno.
+  double _toDop(TransactionEntity transaction) {
+    if (transaction.currency != Currencies.usd) {
+      return transaction.amount;
+    }
+    return transaction.amount * (transaction.fxRate > 1 ? transaction.fxRate : 1.0);
+  }
+
   Widget _buildSummary(List<TransactionEntity> transactions) {
     final totalIncome = transactions.whereType<IncomeEntity>().fold<double>(
       0,
-      (sum, item) => sum + item.amount,
+      (sum, item) => sum + _toDop(item),
     );
     final totalExpense = transactions.whereType<ExpenseEntity>().fold<double>(
       0,
-      (sum, item) => sum + item.amount,
+      (sum, item) => sum + _toDop(item),
     );
 
     return Row(

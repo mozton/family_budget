@@ -26,6 +26,10 @@ abstract class TransactionEntity {
   /// Fecha de la tasa usada (`null` en pesos).
   final DateTime? fxDate;
 
+  /// En una transferencia entre monedas: cuánto recibe la cuenta de destino.
+  /// `null` = mismo importe que [amount] (misma moneda).
+  final double? toAmount;
+
   /// Última modificación conocida (UTC).
   final DateTime? updatedAt;
 
@@ -47,6 +51,7 @@ abstract class TransactionEntity {
     this.currency = 'DOP',
     this.fxRate = 1.0,
     this.fxDate,
+    this.toAmount,
     this.updatedAt,
     this.deletedAt,
   });
@@ -69,6 +74,7 @@ abstract class TransactionEntity {
     final String? currency,
     final double? fxRate,
     final DateTime? fxDate,
+    final double? toAmount,
     final DateTime? updatedAt,
     final DateTime? deletedAt,
   });

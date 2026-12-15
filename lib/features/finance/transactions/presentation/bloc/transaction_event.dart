@@ -92,6 +92,9 @@ class AddExpenseEvent extends TransactionEvent {
 
 class AddTransferEvent extends TransactionEvent {
   final double amount;
+
+  /// Monto que recibe la cuenta de destino (solo entre monedas distintas).
+  final double? toAmount;
   final String note;
   final DateTime date;
   final bool isPrivate;
@@ -104,6 +107,7 @@ class AddTransferEvent extends TransactionEvent {
 
   const AddTransferEvent({
     required this.amount,
+    this.toAmount,
     required this.note,
     required this.date,
     required this.isPrivate,
@@ -118,6 +122,7 @@ class AddTransferEvent extends TransactionEvent {
   @override
   List<Object?> get props => [
     amount,
+    toAmount,
     note,
     date,
     isPrivate,

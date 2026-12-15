@@ -19,6 +19,7 @@ class TransferEntity extends TransactionEntity {
     super.currency,
     super.fxRate,
     super.fxDate,
+    super.toAmount,
     super.updatedAt,
     super.deletedAt,
     required this.fromAccountId,
@@ -27,6 +28,28 @@ class TransferEntity extends TransactionEntity {
 
   @override
   CategoryType? get categoryType => null;
+
+  /// Copia sin monto de destino (transferencia de la misma moneda).
+  TransferEntity withoutToAmount() {
+    return TransferEntity(
+      id: id,
+      remoteId: remoteId,
+      amount: amount,
+      note: note,
+      date: date,
+      isPrivate: isPrivate,
+      ownerId: ownerId,
+      vaultId: vaultId,
+      updatedAt: updatedAt,
+      deletedAt: deletedAt,
+      goalRemoteId: goalRemoteId,
+      currency: currency,
+      fxRate: fxRate,
+      fxDate: fxDate,
+      fromAccountId: fromAccountId,
+      toAccountId: toAccountId,
+    );
+  }
 
   @override
   TransferEntity copyWith({
@@ -42,6 +65,7 @@ class TransferEntity extends TransactionEntity {
     String? currency,
     double? fxRate,
     DateTime? fxDate,
+    double? toAmount,
     DateTime? updatedAt,
     DateTime? deletedAt,
     String? fromAccountId,
@@ -60,6 +84,7 @@ class TransferEntity extends TransactionEntity {
       currency: currency ?? this.currency,
       fxRate: fxRate ?? this.fxRate,
       fxDate: fxDate ?? this.fxDate,
+      toAmount: toAmount ?? this.toAmount,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
       fromAccountId: fromAccountId ?? this.fromAccountId,

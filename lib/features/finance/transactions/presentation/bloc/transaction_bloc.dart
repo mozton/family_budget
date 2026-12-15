@@ -109,6 +109,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
       vaultId: vaultId,
       fromAccountId: event.sourceAccount.remoteId,
       toAccountId: event.destinationAccount.remoteId,
+      toAmount: event.toAmount,
     );
     await _runMutation(
       emit: emit,

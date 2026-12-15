@@ -25,6 +25,11 @@ class Goals extends Table with SyncMetadataColumns {
 
   /// La meta se cumplió o se abandonó: deja de pedir aportes, pero el dinero
   /// sigue donde esté. Archivar nunca mueve saldos.
+  /// Moneda de la meta y de sus aportes ('DOP' o 'USD'). El objetivo y el
+  /// ahorro están en esta moneda; sus aportes van a la cuenta de ahorro de
+  /// la misma moneda.
+  TextColumn get currency => text().withDefault(const Constant('DOP'))();
+
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   BoolColumn get isPrivate => boolean().withDefault(const Constant(false))();
 

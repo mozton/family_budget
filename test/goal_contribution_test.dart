@@ -44,8 +44,9 @@ void main() {
       vaultId: _vaultId,
     );
 
+    final accountsRepo = _AccountsOverLocal(accountLocal);
     ensureSavings = EnsureSavingsAccount(
-      accounts: _AccountsOverLocal(accountLocal),
+      accounts: accountsRepo,
       ownerId: _userId,
       vaultId: _vaultId,
     );
@@ -53,12 +54,14 @@ void main() {
     final transactions = transactionsRepo;
     contribute = ContributeToGoal(
       transactions: transactions,
+      accounts: accountsRepo,
       ensureSavingsAccount: ensureSavings,
       ownerId: _userId,
       vaultId: _vaultId,
     );
     withdraw = WithdrawFromGoal(
       transactions: transactions,
+      accounts: accountsRepo,
       ensureSavingsAccount: ensureSavings,
       ownerId: _userId,
       vaultId: _vaultId,
@@ -229,6 +232,99 @@ void main() {
 
     expect((await leerMeta()).savedAmount, 700);
     expect(await saldoDe(_cashId), 4300);
+  });
+
+  test('una meta en USD usa una cuenta de ahorro en dólares aparte', () async {
+    // Cuenta de dólares con 300.
+    await accountLocal.saveAccount(
+      const AccountEntity(
+        id: '',
+        remoteId: 'account-usd',
+        name: 'Dólares',
+        icon: IconData(0xe000),
+        color: Color(0xFF1F2937),
+        type: AccountType.cash,
+        balance: 300,
+        currency: 'USD',
+        isPrivate: false,
+        ownerId: _userId,
+        vaultId: _vaultId,
+      ),
+    );
+    await goalLocal.saveGoal(
+      const GoalEntity(
+        id: '',
+        remoteId: 'goal-usd',
+        name: 'Laptop',
+        targetAmount: 1000,
+        icon: IconData(0xe000),
+        color: Color(0xFF7C3AED),
+        currency: 'USD',
+        ownerId: _userId,
+        vaultId: _vaultId,
+      ),
+    );
+    final metaUsd = (await goalLocal.getGoals())
+        .firstWhere((g) => g.remoteId == 'goal-usd');
+
+    await contribute(
+      goal: metaUsd,
+      fromAccountRemoteId: 'account-usd',
+      amount: 100,
+    );
+
+    final accounts = await accountLocal.getAccounts();
+    final ahorroUsd = accounts.where((a) => a.isSavings && a.currency == 'USD');
+    expect(ahorroUsd, hasLength(1));
+    expect(ahorroUsd.single.name, 'Ahorros USD');
+    expect(ahorroUsd.single.balance, 100);
+
+    // La cuenta en dólares baja en dólares.
+    final usd = accounts.firstWhere((a) => a.remoteId == 'account-usd');
+    expect(usd.balance, 200);
+
+    // El ahorro en pesos no se toca.
+    final ahorroDop = accounts.where(
+      (a) => a.isSavings && a.currency == 'DOP',
+    );
+    expect(ahorroDop, isEmpty);
+
+    final actualizada = (await goalLocal.getGoals())
+        .firstWhere((g) => g.remoteId == 'goal-usd');
+    expect(actualizada.savedAmount, 100);
+  });
+
+  test('una meta en dólares no acepta aportes desde cuentas en pesos',
+      () async {
+    await goalLocal.saveGoal(
+      const GoalEntity(
+        id: '',
+        remoteId: 'goal-usd-2',
+        name: 'Laptop',
+        targetAmount: 1000,
+        icon: IconData(0xe000),
+        color: Color(0xFF7C3AED),
+        currency: 'USD',
+        ownerId: _userId,
+        vaultId: _vaultId,
+      ),
+    );
+    final metaUsd = (await goalLocal.getGoals())
+        .firstWhere((g) => g.remoteId == 'goal-usd-2');
+
+    await expectLater(
+      contribute(
+        goal: metaUsd,
+        fromAccountRemoteId: _cashId,
+        amount: 100,
+      ),
+      throwsA(
+        predicate(
+          (error) => error.toString().contains('es en USD'),
+          'aviso de moneda de la meta',
+        ),
+      ),
+    );
   });
 
   test('el aporte a una meta privada se registra también como privado',

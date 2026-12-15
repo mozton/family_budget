@@ -1,3 +1,5 @@
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
+import 'package:family_budget/features/finance/accounts/domain/repositories/account_repository.dart';
 import 'package:family_budget/features/finance/goals/domain/entities/goal_entity.dart';
 import 'package:family_budget/features/finance/goals/domain/usecases/ensure_savings_account.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
@@ -8,12 +10,14 @@ import 'package:uuid/uuid.dart';
 /// que el usuario elija, con la transferencia etiquetada en sentido contrario.
 class WithdrawFromGoal {
   final TransactionRepository transactions;
+  final AccountRepository accounts;
   final EnsureSavingsAccount ensureSavingsAccount;
   final String ownerId;
   final String vaultId;
 
   WithdrawFromGoal({
     required this.transactions,
+    required this.accounts,
     required this.ensureSavingsAccount,
     required this.ownerId,
     required this.vaultId,
@@ -40,7 +44,18 @@ class WithdrawFromGoal {
       );
     }
 
-    final savings = await ensureSavingsAccount();
+    final destination = await _findAccount(toAccountRemoteId);
+    if (destination == null) {
+      throw Exception('La cuenta de destino no existe.');
+    }
+    if (destination.currency != goal.currency) {
+      throw Exception(
+        'La meta "${goal.name}" es en ${goal.currency}: elige una cuenta en '
+        'esa moneda.',
+      );
+    }
+
+    final savings = await ensureSavingsAccount(currency: goal.currency);
     if (toAccountRemoteId == savings.remoteId) {
       throw ArgumentError(
         'Elige una cuenta distinta de "${savings.name}" para retirar.',
@@ -63,5 +78,16 @@ class WithdrawFromGoal {
 
     await transactions.save(transfer);
     return transfer;
+  }
+
+  Future<AccountEntity?> _findAccount(String ref) async {
+    final all = await accounts.getAccounts();
+    for (final account in all) {
+      if (!account.isDeleted &&
+          (account.id == ref || account.remoteId == ref)) {
+        return account;
+      }
+    }
+    return null;
   }
 }

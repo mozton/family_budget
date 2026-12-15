@@ -328,6 +328,38 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
     final account = accountRef.isEmpty ? null : await _findAccount(accountRef);
     final currency = account?.currency ?? transaction.currency;
 
+    // Transferencia entre monedas distintas: el monto de destino y la tasa son
+    // parte del movimiento (el usuario los fija en la pantalla).
+    if (transaction is TransferEntity) {
+      final toAccount = transaction.toAccountId.isEmpty
+          ? null
+          : await _findAccount(transaction.toAccountId);
+      final toAmount = transaction.toAmount;
+
+      if (toAccount != null && toAccount.currency != currency) {
+        if (toAmount != null && toAmount > 0 && transaction.amount > 0) {
+          // La tasa se guarda siempre como DOP por 1 USD.
+          final fxRate = transaction.fxRate > 1
+              ? transaction.fxRate
+              : (currency == Currencies.usd
+                    ? toAmount / transaction.amount
+                    : transaction.amount / toAmount);
+          return transaction.copyWith(
+            currency: currency,
+            fxRate: fxRate,
+            fxDate: transaction.fxDate ?? clock(),
+            toAmount: toAmount,
+          );
+        }
+        return transaction.copyWith(currency: currency);
+      }
+
+      // Misma moneda: un monto de destino suelto no tiene sentido, se anula.
+      if (toAmount != null) {
+        transaction = transaction.withoutToAmount();
+      }
+    }
+
     if (currency != Currencies.usd) {
       return transaction.copyWith(currency: currency, fxRate: 1.0);
     }
@@ -396,15 +428,16 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
         );
       }
 
-      // Mover pesos a una cuenta en dólares requiere decir cuántos dólares
-      // entran (tasa y monto de destino): eso es la fase de transferencias
-      // entre monedas. Hasta entonces, no se permite a medias.
+      // Entre monedas distintas hay que decir cuánto recibe la cuenta de
+      // destino: el monto de origen y el de destino no coinciden.
       if (fromAccount.currency != toAccount.currency) {
-        throw Exception(
-          'Las transferencias entre monedas distintas ('
-          '${fromAccount.currency} → ${toAccount.currency}) todavía no '
-          'están disponibles.',
-        );
+        final receives = transaction.toAmount;
+        if (receives == null || receives <= 0) {
+          throw Exception(
+            'Indica cuánto recibirá la cuenta de destino '
+            '(${toAccount.currency}).',
+          );
+        }
       }
 
       final available = roundMoney(fromAccount.balance);
@@ -452,6 +485,8 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       );
     } else if (transaction is TransferEntity) {
       // Transferencia: mueve el dinero entre cuentas. No toca categorías.
+      // Entre monedas distintas, el destino recibe `toAmount`.
+      final receives = transaction.toAmount ?? transaction.amount;
       await _updateAccountBalance(
         transaction.fromAccountId,
         -transaction.amount * factor,
@@ -459,7 +494,7 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       );
       await _updateAccountBalance(
         transaction.toAccountId,
-        transaction.amount * factor,
+        receives * factor,
         mustExist: mustExist,
       );
     }

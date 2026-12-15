@@ -1973,6 +1973,17 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _toAmountMeta = const VerificationMeta(
+    'toAmount',
+  );
+  @override
+  late final GeneratedColumn<double> toAmount = GeneratedColumn<double>(
+    'to_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     updatedAt,
@@ -1994,6 +2005,7 @@ class $TransactionsTable extends Transactions
     currency,
     fxRate,
     fxDate,
+    toAmount,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2121,6 +2133,12 @@ class $TransactionsTable extends Transactions
         fxDate.isAcceptableOrUnknown(data['fx_date']!, _fxDateMeta),
       );
     }
+    if (data.containsKey('to_amount')) {
+      context.handle(
+        _toAmountMeta,
+        toAmount.isAcceptableOrUnknown(data['to_amount']!, _toAmountMeta),
+      );
+    }
     return context;
   }
 
@@ -2210,6 +2228,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.int,
         data['${effectivePrefix}fx_date'],
       ),
+      toAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}to_amount'],
+      ),
     );
   }
 
@@ -2259,6 +2281,10 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
 
   /// Fecha de la tasa usada (epoch ms). `null` en movimientos en pesos.
   final int? fxDate;
+
+  /// Monto que recibe la cuenta de destino en una transferencia entre monedas.
+  /// `null` significa que es igual a [amount] (misma moneda).
+  final double? toAmount;
   const TransactionData({
     required this.updatedAt,
     this.deletedAt,
@@ -2279,6 +2305,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     required this.currency,
     required this.fxRate,
     this.fxDate,
+    this.toAmount,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2324,6 +2351,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     if (!nullToAbsent || fxDate != null) {
       map['fx_date'] = Variable<int>(fxDate);
     }
+    if (!nullToAbsent || toAmount != null) {
+      map['to_amount'] = Variable<double>(toAmount);
+    }
     return map;
   }
 
@@ -2362,6 +2392,9 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       fxDate: fxDate == null && nullToAbsent
           ? const Value.absent()
           : Value(fxDate),
+      toAmount: toAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAmount),
     );
   }
 
@@ -2394,6 +2427,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       currency: serializer.fromJson<String>(json['currency']),
       fxRate: serializer.fromJson<double>(json['fxRate']),
       fxDate: serializer.fromJson<int?>(json['fxDate']),
+      toAmount: serializer.fromJson<double?>(json['toAmount']),
     );
   }
   @override
@@ -2423,6 +2457,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       'currency': serializer.toJson<String>(currency),
       'fxRate': serializer.toJson<double>(fxRate),
       'fxDate': serializer.toJson<int?>(fxDate),
+      'toAmount': serializer.toJson<double?>(toAmount),
     };
   }
 
@@ -2446,6 +2481,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     String? currency,
     double? fxRate,
     Value<int?> fxDate = const Value.absent(),
+    Value<double?> toAmount = const Value.absent(),
   }) => TransactionData(
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -2468,6 +2504,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     currency: currency ?? this.currency,
     fxRate: fxRate ?? this.fxRate,
     fxDate: fxDate.present ? fxDate.value : this.fxDate,
+    toAmount: toAmount.present ? toAmount.value : this.toAmount,
   );
   TransactionData copyWithCompanion(TransactionsCompanion data) {
     return TransactionData(
@@ -2500,6 +2537,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
       currency: data.currency.present ? data.currency.value : this.currency,
       fxRate: data.fxRate.present ? data.fxRate.value : this.fxRate,
       fxDate: data.fxDate.present ? data.fxDate.value : this.fxDate,
+      toAmount: data.toAmount.present ? data.toAmount.value : this.toAmount,
     );
   }
 
@@ -2524,7 +2562,8 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
           ..write('goalRemoteId: $goalRemoteId, ')
           ..write('currency: $currency, ')
           ..write('fxRate: $fxRate, ')
-          ..write('fxDate: $fxDate')
+          ..write('fxDate: $fxDate, ')
+          ..write('toAmount: $toAmount')
           ..write(')'))
         .toString();
   }
@@ -2550,6 +2589,7 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
     currency,
     fxRate,
     fxDate,
+    toAmount,
   );
   @override
   bool operator ==(Object other) =>
@@ -2573,7 +2613,8 @@ class TransactionData extends DataClass implements Insertable<TransactionData> {
           other.goalRemoteId == this.goalRemoteId &&
           other.currency == this.currency &&
           other.fxRate == this.fxRate &&
-          other.fxDate == this.fxDate);
+          other.fxDate == this.fxDate &&
+          other.toAmount == this.toAmount);
 }
 
 class TransactionsCompanion extends UpdateCompanion<TransactionData> {
@@ -2596,6 +2637,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
   final Value<String> currency;
   final Value<double> fxRate;
   final Value<int?> fxDate;
+  final Value<double?> toAmount;
   const TransactionsCompanion({
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -2616,6 +2658,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     this.currency = const Value.absent(),
     this.fxRate = const Value.absent(),
     this.fxDate = const Value.absent(),
+    this.toAmount = const Value.absent(),
   });
   TransactionsCompanion.insert({
     this.updatedAt = const Value.absent(),
@@ -2637,6 +2680,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     this.currency = const Value.absent(),
     this.fxRate = const Value.absent(),
     this.fxDate = const Value.absent(),
+    this.toAmount = const Value.absent(),
   }) : note = Value(note),
        date = Value(date),
        ownerId = Value(ownerId),
@@ -2661,6 +2705,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     Expression<String>? currency,
     Expression<double>? fxRate,
     Expression<int>? fxDate,
+    Expression<double>? toAmount,
   }) {
     return RawValuesInsertable({
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2682,6 +2727,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
       if (currency != null) 'currency': currency,
       if (fxRate != null) 'fx_rate': fxRate,
       if (fxDate != null) 'fx_date': fxDate,
+      if (toAmount != null) 'to_amount': toAmount,
     });
   }
 
@@ -2705,6 +2751,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     Value<String>? currency,
     Value<double>? fxRate,
     Value<int?>? fxDate,
+    Value<double?>? toAmount,
   }) {
     return TransactionsCompanion(
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2726,6 +2773,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
       currency: currency ?? this.currency,
       fxRate: fxRate ?? this.fxRate,
       fxDate: fxDate ?? this.fxDate,
+      toAmount: toAmount ?? this.toAmount,
     );
   }
 
@@ -2793,6 +2841,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
     if (fxDate.present) {
       map['fx_date'] = Variable<int>(fxDate.value);
     }
+    if (toAmount.present) {
+      map['to_amount'] = Variable<double>(toAmount.value);
+    }
     return map;
   }
 
@@ -2817,7 +2868,8 @@ class TransactionsCompanion extends UpdateCompanion<TransactionData> {
           ..write('goalRemoteId: $goalRemoteId, ')
           ..write('currency: $currency, ')
           ..write('fxRate: $fxRate, ')
-          ..write('fxDate: $fxDate')
+          ..write('fxDate: $fxDate, ')
+          ..write('toAmount: $toAmount')
           ..write(')'))
         .toString();
   }
@@ -2939,6 +2991,18 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, GoalData> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('DOP'),
+  );
   static const VerificationMeta _isArchivedMeta = const VerificationMeta(
     'isArchived',
   );
@@ -3013,6 +3077,7 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, GoalData> {
     targetDate,
     iconCodePoint,
     colorValue,
+    currency,
     isArchived,
     isPrivate,
     ownerId,
@@ -3095,6 +3160,12 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, GoalData> {
       );
     } else if (isInserting) {
       context.missing(_colorValueMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
     }
     if (data.containsKey('is_archived')) {
       context.handle(
@@ -3181,6 +3252,10 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, GoalData> {
         DriftSqlType.int,
         data['${effectivePrefix}color_value'],
       )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
       isArchived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
@@ -3229,6 +3304,10 @@ class GoalData extends DataClass implements Insertable<GoalData> {
 
   /// La meta se cumplió o se abandonó: deja de pedir aportes, pero el dinero
   /// sigue donde esté. Archivar nunca mueve saldos.
+  /// Moneda de la meta y de sus aportes ('DOP' o 'USD'). El objetivo y el
+  /// ahorro están en esta moneda; sus aportes van a la cuenta de ahorro de
+  /// la misma moneda.
+  final String currency;
   final bool isArchived;
   final bool isPrivate;
   final String ownerId;
@@ -3247,6 +3326,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
     this.targetDate,
     required this.iconCodePoint,
     required this.colorValue,
+    required this.currency,
     required this.isArchived,
     required this.isPrivate,
     required this.ownerId,
@@ -3276,6 +3356,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
     }
     map['icon_code_point'] = Variable<int>(iconCodePoint);
     map['color_value'] = Variable<int>(colorValue);
+    map['currency'] = Variable<String>(currency);
     map['is_archived'] = Variable<bool>(isArchived);
     map['is_private'] = Variable<bool>(isPrivate);
     map['owner_id'] = Variable<String>(ownerId);
@@ -3302,6 +3383,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
           : Value(targetDate),
       iconCodePoint: Value(iconCodePoint),
       colorValue: Value(colorValue),
+      currency: Value(currency),
       isArchived: Value(isArchived),
       isPrivate: Value(isPrivate),
       ownerId: Value(ownerId),
@@ -3328,6 +3410,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
       targetDate: serializer.fromJson<DateTime?>(json['targetDate']),
       iconCodePoint: serializer.fromJson<int>(json['iconCodePoint']),
       colorValue: serializer.fromJson<int>(json['colorValue']),
+      currency: serializer.fromJson<String>(json['currency']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       isPrivate: serializer.fromJson<bool>(json['isPrivate']),
       ownerId: serializer.fromJson<String>(json['ownerId']),
@@ -3351,6 +3434,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
       'targetDate': serializer.toJson<DateTime?>(targetDate),
       'iconCodePoint': serializer.toJson<int>(iconCodePoint),
       'colorValue': serializer.toJson<int>(colorValue),
+      'currency': serializer.toJson<String>(currency),
       'isArchived': serializer.toJson<bool>(isArchived),
       'isPrivate': serializer.toJson<bool>(isPrivate),
       'ownerId': serializer.toJson<String>(ownerId),
@@ -3370,6 +3454,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
     Value<DateTime?> targetDate = const Value.absent(),
     int? iconCodePoint,
     int? colorValue,
+    String? currency,
     bool? isArchived,
     bool? isPrivate,
     String? ownerId,
@@ -3386,6 +3471,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
     targetDate: targetDate.present ? targetDate.value : this.targetDate,
     iconCodePoint: iconCodePoint ?? this.iconCodePoint,
     colorValue: colorValue ?? this.colorValue,
+    currency: currency ?? this.currency,
     isArchived: isArchived ?? this.isArchived,
     isPrivate: isPrivate ?? this.isPrivate,
     ownerId: ownerId ?? this.ownerId,
@@ -3414,6 +3500,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
       colorValue: data.colorValue.present
           ? data.colorValue.value
           : this.colorValue,
+      currency: data.currency.present ? data.currency.value : this.currency,
       isArchived: data.isArchived.present
           ? data.isArchived.value
           : this.isArchived,
@@ -3437,6 +3524,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
           ..write('targetDate: $targetDate, ')
           ..write('iconCodePoint: $iconCodePoint, ')
           ..write('colorValue: $colorValue, ')
+          ..write('currency: $currency, ')
           ..write('isArchived: $isArchived, ')
           ..write('isPrivate: $isPrivate, ')
           ..write('ownerId: $ownerId, ')
@@ -3458,6 +3546,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
     targetDate,
     iconCodePoint,
     colorValue,
+    currency,
     isArchived,
     isPrivate,
     ownerId,
@@ -3478,6 +3567,7 @@ class GoalData extends DataClass implements Insertable<GoalData> {
           other.targetDate == this.targetDate &&
           other.iconCodePoint == this.iconCodePoint &&
           other.colorValue == this.colorValue &&
+          other.currency == this.currency &&
           other.isArchived == this.isArchived &&
           other.isPrivate == this.isPrivate &&
           other.ownerId == this.ownerId &&
@@ -3496,6 +3586,7 @@ class GoalsCompanion extends UpdateCompanion<GoalData> {
   final Value<DateTime?> targetDate;
   final Value<int> iconCodePoint;
   final Value<int> colorValue;
+  final Value<String> currency;
   final Value<bool> isArchived;
   final Value<bool> isPrivate;
   final Value<String> ownerId;
@@ -3512,6 +3603,7 @@ class GoalsCompanion extends UpdateCompanion<GoalData> {
     this.targetDate = const Value.absent(),
     this.iconCodePoint = const Value.absent(),
     this.colorValue = const Value.absent(),
+    this.currency = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.isPrivate = const Value.absent(),
     this.ownerId = const Value.absent(),
@@ -3529,6 +3621,7 @@ class GoalsCompanion extends UpdateCompanion<GoalData> {
     this.targetDate = const Value.absent(),
     required int iconCodePoint,
     required int colorValue,
+    this.currency = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.isPrivate = const Value.absent(),
     required String ownerId,
@@ -3551,6 +3644,7 @@ class GoalsCompanion extends UpdateCompanion<GoalData> {
     Expression<DateTime>? targetDate,
     Expression<int>? iconCodePoint,
     Expression<int>? colorValue,
+    Expression<String>? currency,
     Expression<bool>? isArchived,
     Expression<bool>? isPrivate,
     Expression<String>? ownerId,
@@ -3568,6 +3662,7 @@ class GoalsCompanion extends UpdateCompanion<GoalData> {
       if (targetDate != null) 'target_date': targetDate,
       if (iconCodePoint != null) 'icon_code_point': iconCodePoint,
       if (colorValue != null) 'color_value': colorValue,
+      if (currency != null) 'currency': currency,
       if (isArchived != null) 'is_archived': isArchived,
       if (isPrivate != null) 'is_private': isPrivate,
       if (ownerId != null) 'owner_id': ownerId,
@@ -3587,6 +3682,7 @@ class GoalsCompanion extends UpdateCompanion<GoalData> {
     Value<DateTime?>? targetDate,
     Value<int>? iconCodePoint,
     Value<int>? colorValue,
+    Value<String>? currency,
     Value<bool>? isArchived,
     Value<bool>? isPrivate,
     Value<String>? ownerId,
@@ -3604,6 +3700,7 @@ class GoalsCompanion extends UpdateCompanion<GoalData> {
       targetDate: targetDate ?? this.targetDate,
       iconCodePoint: iconCodePoint ?? this.iconCodePoint,
       colorValue: colorValue ?? this.colorValue,
+      currency: currency ?? this.currency,
       isArchived: isArchived ?? this.isArchived,
       isPrivate: isPrivate ?? this.isPrivate,
       ownerId: ownerId ?? this.ownerId,
@@ -3647,6 +3744,9 @@ class GoalsCompanion extends UpdateCompanion<GoalData> {
     if (colorValue.present) {
       map['color_value'] = Variable<int>(colorValue.value);
     }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
     }
@@ -3678,6 +3778,7 @@ class GoalsCompanion extends UpdateCompanion<GoalData> {
           ..write('targetDate: $targetDate, ')
           ..write('iconCodePoint: $iconCodePoint, ')
           ..write('colorValue: $colorValue, ')
+          ..write('currency: $currency, ')
           ..write('isArchived: $isArchived, ')
           ..write('isPrivate: $isPrivate, ')
           ..write('ownerId: $ownerId, ')
@@ -5169,6 +5270,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<String> currency,
       Value<double> fxRate,
       Value<int?> fxDate,
+      Value<double?> toAmount,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
     TransactionsCompanion Function({
@@ -5191,6 +5293,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String> currency,
       Value<double> fxRate,
       Value<int?> fxDate,
+      Value<double?> toAmount,
     });
 
 class $$TransactionsTableFilterComposer
@@ -5298,6 +5401,11 @@ class $$TransactionsTableFilterComposer
     column: $table.fxDate,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<double> get toAmount => $composableBuilder(
+    column: $table.toAmount,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$TransactionsTableOrderingComposer
@@ -5403,6 +5511,11 @@ class $$TransactionsTableOrderingComposer
     column: $table.fxDate,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get toAmount => $composableBuilder(
+    column: $table.toAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TransactionsTableAnnotationComposer
@@ -5481,6 +5594,9 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<int> get fxDate =>
       $composableBuilder(column: $table.fxDate, builder: (column) => column);
+
+  GeneratedColumn<double> get toAmount =>
+      $composableBuilder(column: $table.toAmount, builder: (column) => column);
 }
 
 class $$TransactionsTableTableManager
@@ -5533,6 +5649,7 @@ class $$TransactionsTableTableManager
                 Value<String> currency = const Value.absent(),
                 Value<double> fxRate = const Value.absent(),
                 Value<int?> fxDate = const Value.absent(),
+                Value<double?> toAmount = const Value.absent(),
               }) => TransactionsCompanion(
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -5553,6 +5670,7 @@ class $$TransactionsTableTableManager
                 currency: currency,
                 fxRate: fxRate,
                 fxDate: fxDate,
+                toAmount: toAmount,
               ),
           createCompanionCallback:
               ({
@@ -5575,6 +5693,7 @@ class $$TransactionsTableTableManager
                 Value<String> currency = const Value.absent(),
                 Value<double> fxRate = const Value.absent(),
                 Value<int?> fxDate = const Value.absent(),
+                Value<double?> toAmount = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -5595,6 +5714,7 @@ class $$TransactionsTableTableManager
                 currency: currency,
                 fxRate: fxRate,
                 fxDate: fxDate,
+                toAmount: toAmount,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -5633,6 +5753,7 @@ typedef $$GoalsTableCreateCompanionBuilder =
       Value<DateTime?> targetDate,
       required int iconCodePoint,
       required int colorValue,
+      Value<String> currency,
       Value<bool> isArchived,
       Value<bool> isPrivate,
       required String ownerId,
@@ -5651,6 +5772,7 @@ typedef $$GoalsTableUpdateCompanionBuilder =
       Value<DateTime?> targetDate,
       Value<int> iconCodePoint,
       Value<int> colorValue,
+      Value<String> currency,
       Value<bool> isArchived,
       Value<bool> isPrivate,
       Value<String> ownerId,
@@ -5714,6 +5836,11 @@ class $$GoalsTableFilterComposer extends Composer<_$AppDatabase, $GoalsTable> {
 
   ColumnFilters<int> get colorValue => $composableBuilder(
     column: $table.colorValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5802,6 +5929,11 @@ class $$GoalsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
     builder: (column) => ColumnOrderings(column),
@@ -5878,6 +6010,9 @@ class $$GoalsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
   GeneratedColumn<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
     builder: (column) => column,
@@ -5934,6 +6069,7 @@ class $$GoalsTableTableManager
                 Value<DateTime?> targetDate = const Value.absent(),
                 Value<int> iconCodePoint = const Value.absent(),
                 Value<int> colorValue = const Value.absent(),
+                Value<String> currency = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<bool> isPrivate = const Value.absent(),
                 Value<String> ownerId = const Value.absent(),
@@ -5950,6 +6086,7 @@ class $$GoalsTableTableManager
                 targetDate: targetDate,
                 iconCodePoint: iconCodePoint,
                 colorValue: colorValue,
+                currency: currency,
                 isArchived: isArchived,
                 isPrivate: isPrivate,
                 ownerId: ownerId,
@@ -5968,6 +6105,7 @@ class $$GoalsTableTableManager
                 Value<DateTime?> targetDate = const Value.absent(),
                 required int iconCodePoint,
                 required int colorValue,
+                Value<String> currency = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<bool> isPrivate = const Value.absent(),
                 required String ownerId,
@@ -5984,6 +6122,7 @@ class $$GoalsTableTableManager
                 targetDate: targetDate,
                 iconCodePoint: iconCodePoint,
                 colorValue: colorValue,
+                currency: currency,
                 isArchived: isArchived,
                 isPrivate: isPrivate,
                 ownerId: ownerId,

@@ -3,6 +3,7 @@ import 'package:family_budget/core/widgets/account_selector.dart';
 import 'package:family_budget/core/widgets/custom_labeled_textfield.dart.dart';
 import 'package:family_budget/core/widgets/date_time_picker.dart';
 import 'package:family_budget/core/widgets/selection_title.dart';
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
 import 'package:family_budget/features/finance/accounts/presentation/utils/account_dialogs.dart';
@@ -38,6 +39,7 @@ class EditTransactionScreen extends StatefulWidget {
 class _EditTransactionScreenState extends State<EditTransactionScreen> {
   late final TextEditingController _amountController;
   late final TextEditingController _noteController;
+  late final TextEditingController _toAmountController;
   late DateTime _date;
   late bool _isPrivate;
 
@@ -57,6 +59,11 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       text: transaction.amount.toStringAsFixed(2),
     );
     _noteController = TextEditingController(text: transaction.note);
+    _toAmountController = TextEditingController(
+      text: transaction is TransferEntity && transaction.toAmount != null
+          ? transaction.toAmount!.toStringAsFixed(2)
+          : '',
+    );
     _date = transaction.date;
     _isPrivate = transaction.isPrivate;
 
@@ -76,6 +83,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   void dispose() {
     _amountController.dispose();
     _noteController.dispose();
+    _toAmountController.dispose();
     super.dispose();
   }
 
@@ -179,6 +187,16 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         _showError('Origen y destino no pueden ser la misma cuenta');
         return;
       }
+      final accounts = context.read<AccountBloc>().state.accounts;
+      double? toAmount;
+      if (_isCrossCurrency(accounts)) {
+        toAmount = parseAmount(_toAmountController.text);
+        if (toAmount <= 0) {
+          final to = _accountRef(accounts, _toAccountId)!;
+          _showError('Indica cuánto recibirá ${to.name}');
+          return;
+        }
+      }
       updated = TransferEntity(
         id: transaction.id,
         remoteId: transaction.remoteId,
@@ -197,6 +215,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         fxDate: transaction.fxDate,
         fromAccountId: _fromAccountId!,
         toAccountId: _toAccountId!,
+        // En una transferencia entre monedas, el monto de destino es parte del
+        // movimiento. En la misma moneda la capa de datos lo anula.
+        toAmount: toAmount ?? transaction.toAmount,
       );
     } else {
       _showError('Tipo de movimiento no soportado');
@@ -300,6 +321,50 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     );
   }
 
+  AccountEntity? _accountRef(List<AccountEntity> accounts, String? ref) {
+    if (ref == null || ref.isEmpty) return null;
+    for (final account in accounts) {
+      if (account.id == ref || account.remoteId == ref) return account;
+    }
+    return null;
+  }
+
+  /// Las cuentas elegidas están en monedas distintas.
+  bool _isCrossCurrency(List<AccountEntity> accounts) {
+    final from = _accountRef(accounts, _fromAccountId);
+    final to = _accountRef(accounts, _toAccountId);
+    return from != null && to != null && from.currency != to.currency;
+  }
+
+  List<Widget> _buildCrossCurrencyField(BuildContext context) {
+    final accounts = context.watch<AccountBloc>().state.accounts;
+    if (!_isCrossCurrency(accounts)) return const [];
+
+    final to = _accountRef(accounts, _toAccountId)!;
+    final text = _toAmountController.text;
+    return [
+      const SizedBox(height: 16),
+      CustomLabeledTextField(
+        label: 'Monto a recibir (${to.currency})',
+        hint: 'Cuánto entra en ${to.name}',
+        controller: _toAmountController,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      ),
+      if (text.trim().isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'Escríbelo según la tasa que vayas a usar (por ejemplo, la de tu banco).',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey[500],
+            ),
+          ),
+        ),
+    ];
+  }
+
   List<Widget> _buildSelectionFields(BuildContext context) {
     final transaction = widget.transaction;
 
@@ -330,6 +395,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             showAccountOptionsDialog(context, account);
           },
         ),
+        ..._buildCrossCurrencyField(context),
         const SizedBox(height: 20),
       ];
     }

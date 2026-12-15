@@ -7,12 +7,15 @@ import 'package:family_budget/features/finance/accounts/presentation/bloc/accoun
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_event.dart';
 import 'package:family_budget/features/finance/accounts/presentation/utils/account_dialogs.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_bloc.dart';
+import 'package:family_budget/core/currency/currency.dart';
 import 'package:family_budget/features/finance/categories/presentation/bloc/category_event.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_state.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/generic_button.dart';
+import 'package:family_budget/features/finance/currency/domain/repositories/exchange_rate_repository.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/private_toggle.dart';
+import 'package:intl/intl.dart';
 import 'package:family_budget/core/widgets/selection_title.dart';
 import 'package:family_budget/features/finance/transactions/presentation/widgets/textfield_amount_input.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +31,11 @@ class TransferView extends StatefulWidget {
 class _TransferViewState extends State<TransferView> {
   final TextEditingController amountController = TextEditingController();
   final TextEditingController noteController = TextEditingController();
+
+  /// Monto que recibe la cuenta de destino (solo entre monedas distintas).
+  final TextEditingController toAmountController = TextEditingController();
+  double? _usdToDop;
+  String? _lastSuggestedToAmount;
   DateTime dateTime = DateTime.now();
   bool isPrivate = false;
 
@@ -36,9 +44,46 @@ class _TransferViewState extends State<TransferView> {
   bool _saving = false;
   int _mutationAtSave = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    amountController.addListener(_updateSuggestedToAmount);
+    context.read<ExchangeRateRepository>().usdToDop().then((rate) {
+      if (!mounted) return;
+      setState(() => _usdToDop = rate?.rate);
+    });
+  }
+
+  bool get _isCrossCurrency =>
+      fromAccount != null &&
+      toAccount != null &&
+      fromAccount!.currency != toAccount!.currency;
+
+  double? get _suggestedToAmount {
+    if (!_isCrossCurrency) return null;
+    final amount = parseAmount(amountController.text);
+    final rate = _usdToDop;
+    if (amount <= 0 || rate == null || rate <= 0) return null;
+    return fromAccount!.currency == Currencies.usd
+        ? amount * rate
+        : amount / rate;
+  }
+
+  /// Rellena el monto de destino con la conversión de la tasa del día.
+  void _updateSuggestedToAmount() {
+    if (!_isCrossCurrency) return;
+    final suggested = _suggestedToAmount;
+    if (suggested == null) return;
+    final text = NumberFormat('#,##0.00', 'en_US').format(suggested);
+    if (_lastSuggestedToAmount == text) return;
+    _lastSuggestedToAmount = text;
+    toAmountController.text = text;
+  }
+
   void _resetData(BuildContext context) {
     setState(() {
       amountController.clear();
+      toAmountController.clear();
       noteController.clear();
       isPrivate = false;
       fromAccount = null;
@@ -55,7 +100,9 @@ class _TransferViewState extends State<TransferView> {
 
   @override
   void dispose() {
+    amountController.removeListener(_updateSuggestedToAmount);
     amountController.dispose();
+    toAmountController.dispose();
     noteController.dispose();
     super.dispose();
   }
@@ -107,7 +154,12 @@ class _TransferViewState extends State<TransferView> {
                 AccountSelector(
                   selectedAccountId: fromAccount?.id,
                   onAccountSelected: (account) {
-                    setState(() => fromAccount = account);
+                    setState(() {
+                      fromAccount = account;
+                      _lastSuggestedToAmount = null;
+                      toAmountController.clear();
+                      _updateSuggestedToAmount();
+                    });
                   },
                   onLongPress: (account) {
                     setState(() => fromAccount = account);
@@ -121,7 +173,12 @@ class _TransferViewState extends State<TransferView> {
                 AccountSelector(
                   selectedAccountId: toAccount?.id,
                   onAccountSelected: (account) {
-                    setState(() => toAccount = account);
+                    setState(() {
+                      toAccount = account;
+                      _lastSuggestedToAmount = null;
+                      toAmountController.clear();
+                      _updateSuggestedToAmount();
+                    });
                   },
                   onLongPress: (account) {
                     setState(() => toAccount = account);
@@ -129,6 +186,30 @@ class _TransferViewState extends State<TransferView> {
                   },
                 ),
 
+                if (_isCrossCurrency) ...[
+                  const SizedBox(height: 15),
+                  CustomLabeledTextField(
+                    label:
+                        'Monto a recibir (${toAccount!.currency})',
+                    hint: 'Se calcula con la tasa del día',
+                    controller: toAmountController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _usdToDop == null
+                        ? 'Tasa no disponible: escribe el monto a recibir a mano.'
+                        : 'Tasa: 1 USD = DOP ${_usdToDop!.toStringAsFixed(2)}. '
+                              'Puedes ajustar el monto.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey[500],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 CustomLabeledTextField(
                   label: "Nota / Descripción",
@@ -173,6 +254,16 @@ class _TransferViewState extends State<TransferView> {
                       _showError('El monto debe ser mayor a cero');
                       return;
                     }
+                    double? toAmount;
+                    if (_isCrossCurrency) {
+                      toAmount = parseAmount(toAmountController.text);
+                      if (toAmount <= 0) {
+                        _showError(
+                          'Indica cuánto recibirá ${toAccount!.name}',
+                        );
+                        return;
+                      }
+                    }
 
                     _mutationAtSave = context
                         .read<TransactionBloc>()
@@ -182,6 +273,7 @@ class _TransferViewState extends State<TransferView> {
                     context.read<TransactionBloc>().add(
                       AddTransferEvent(
                         amount: amount,
+                        toAmount: toAmount,
                         note: noteController.text,
                         date: dateTime,
                         isPrivate: isPrivate,

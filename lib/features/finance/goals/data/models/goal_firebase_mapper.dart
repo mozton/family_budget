@@ -19,6 +19,7 @@ extension GoalFirebaseMapper on GoalEntity {
       'colorValue': color?.toARGB32() ?? 0xFF7C3AED,
       'isArchived': isArchived,
       'isPrivate': isPrivate,
+      'currency': currency,
       'updatedAt': serializeRemoteDate(updatedAt ?? DateTime.now().toUtc()),
       'deletedAt': serializeRemoteDate(deletedAt),
     };
@@ -39,6 +40,7 @@ extension GoalFirebaseMapper on GoalEntity {
           : Color(map['colorValue'] as int),
       isArchived: map['isArchived'] as bool? ?? false,
       isPrivate: map['isPrivate'] as bool? ?? false,
+      currency: (map['currency'] as String?) ?? 'DOP',
       updatedAt: parseRemoteDate(map['updatedAt']),
       deletedAt: parseRemoteDate(map['deletedAt']),
     );

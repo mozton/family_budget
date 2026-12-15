@@ -23,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 9;
 
   /// Borra la caché financiera local, incluida la cola de salida.
   ///
@@ -152,6 +152,23 @@ class AppDatabase extends _$AppDatabase {
           await migrator.addColumn(transactions, transactions.currency);
           await migrator.addColumn(transactions, transactions.fxRate);
           await migrator.addColumn(transactions, transactions.fxDate);
+        }
+      }
+
+      if (from < 8) {
+        // Monto de destino en transferencias entre monedas. En una base v1 la
+        // tabla ya se crea con la columna, por eso el mismo resguardo de arriba.
+        if (from >= 2) {
+          await migrator.addColumn(transactions, transactions.toAmount);
+        }
+      }
+
+      if (from < 9) {
+        // Moneda de la meta. Todas las metas existentes eran en pesos. Si la
+        // base viene de antes de v5, la tabla `goals` se acaba de crear con el
+        // esquema actual (ya trae `currency`) y añadirla otra vez rompería.
+        if (from >= 5) {
+          await migrator.addColumn(goals, goals.currency);
         }
       }
     },

@@ -1,5 +1,6 @@
 import 'package:family_budget/core/utils/app_icons.dart';
 import 'package:family_budget/core/widgets/color_picker.dart';
+import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
 import 'package:family_budget/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:family_budget/features/finance/goals/domain/entities/goal_entity.dart';
 import 'package:family_budget/features/finance/goals/presentation/bloc/goal_bloc.dart';
@@ -33,6 +34,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
   late Color _color;
   late bool _isPrivate;
   late bool _isArchived;
+  late String _currency;
   DateTime? _targetDate;
 
   static const _purple = Color(0xFF7C3AED);
@@ -54,6 +56,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
     _icon = goal?.icon ?? TablerIcons.target;
     _color = goal?.color ?? _purple;
     _isPrivate = goal?.isPrivate ?? false;
+    _currency = goal?.currency ?? 'DOP';
     _isArchived = goal?.isArchived ?? false;
     _targetDate = goal?.targetDate;
   }
@@ -88,6 +91,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
       color: _color,
       isArchived: _isArchived,
       isPrivate: _isPrivate,
+      currency: _currency,
       ownerId:
           widget.goal?.ownerId ??
           context.read<AuthBloc>().state.user?.uid ??
@@ -167,6 +171,11 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
               ],
               style: GoogleFonts.quicksand(fontWeight: FontWeight.w600),
               decoration: _decoration('60000'),
+            ),
+            const SizedBox(height: 20),
+            CurrencySelector(
+              selected: _currency,
+              onChanged: (code) => setState(() => _currency = code),
             ),
             const SizedBox(height: 20),
             _label('FECHA OBJETIVO (OPCIONAL)'),

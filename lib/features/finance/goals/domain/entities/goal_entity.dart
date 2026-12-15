@@ -20,6 +20,10 @@ class GoalEntity {
   final bool isArchived;
   final bool isPrivate;
 
+  /// Moneda de la meta ('DOP' o 'USD'). El objetivo y el ahorro están en esta
+  /// moneda; los aportes van a la cuenta de ahorro de la misma moneda.
+  final String currency;
+
   final String ownerId;
   final String? vaultId;
 
@@ -47,6 +51,7 @@ class GoalEntity {
     this.color,
     this.isArchived = false,
     this.isPrivate = false,
+    this.currency = 'DOP',
     this.ownerId = '',
     this.vaultId,
     this.updatedAt,
@@ -66,6 +71,7 @@ class GoalEntity {
     Color? color,
     bool? isArchived,
     bool? isPrivate,
+    String? currency,
     String? ownerId,
     String? vaultId,
     DateTime? updatedAt,
@@ -82,6 +88,7 @@ class GoalEntity {
       color: color ?? this.color,
       isArchived: isArchived ?? this.isArchived,
       isPrivate: isPrivate ?? this.isPrivate,
+      currency: currency ?? this.currency,
       ownerId: ownerId ?? this.ownerId,
       vaultId: vaultId ?? this.vaultId,
       updatedAt: updatedAt ?? this.updatedAt,

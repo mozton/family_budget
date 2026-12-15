@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _vaultId = 'vault-1';
 const _userId = 'user-1';
 const _dopAccount = 'account-dop';
+const _dopAccount2 = 'account-dop-2';
 const _usdAccount = 'account-usd';
 
 void main() {
@@ -31,6 +32,7 @@ void main() {
     final now = DateTime(2026, 12, 14, 9);
     for (final entry in [
       (_dopAccount, 'Banco', 'DOP', 10000.0),
+      (_dopAccount2, 'Efectivo', 'DOP', 500.0),
       (_usdAccount, 'Dólares', 'USD', 300.0),
     ]) {
       await database.into(database.accounts).insert(
@@ -121,14 +123,48 @@ void main() {
     expect(row.fxRate, 62.0, reason: 'no debe adoptar la tasa de hoy');
   });
 
-  test('una transferencia entre monedas distintas se rechaza con un aviso',
+  test('una transferencia entre monedas mueve cada cuenta en su moneda',
       () async {
+    // 6 200 pesos → 100 dólares con la tasa 62.
+    await dataSource.saveTransaction(
+      TransferEntity(
+        id: '',
+        remoteId: 'tx-cross',
+        amount: 6200,
+        toAmount: 100,
+        note: 'cambiar dólares',
+        date: DateTime(2026, 12, 14, 11),
+        isPrivate: false,
+        ownerId: _userId,
+        vaultId: _vaultId,
+        fromAccountId: _dopAccount,
+        toAccountId: _usdAccount,
+      ),
+    );
+
+    final row = await database.select(database.transactions).getSingle();
+    expect(row.currency, 'DOP');
+    expect(row.fxRate, 62.0);
+    expect(row.fxDate, isNotNull);
+    expect(row.toAmount, 100.0);
+
+    final dop = await (database.select(database.accounts)
+          ..where((a) => a.remoteId.equals(_dopAccount)))
+        .getSingle();
+    final usd = await (database.select(database.accounts)
+          ..where((a) => a.remoteId.equals(_usdAccount)))
+        .getSingle();
+    expect(dop.balance, 3800.0);
+    expect(usd.balance, 400.0);
+  });
+
+  test('transferencia entre monedas sin monto de destino se rechaza', () async {
     await expectLater(
       dataSource.saveTransaction(
         TransferEntity(
           id: '',
-          remoteId: 'tx-cross',
-          amount: 100,
+          remoteId: 'tx-cross-sin-destino',
+          amount: 6200,
           note: 'cambiar dólares',
           date: DateTime(2026, 12, 14, 11),
           isPrivate: false,
@@ -140,13 +176,83 @@ void main() {
       ),
       throwsA(
         predicate(
-          (error) => error.toString().contains('monedas distintas'),
-          'aviso de transferencia entre monedas',
+          (error) => error.toString().contains('cuánto recibirá'),
+          'aviso de monto de destino',
         ),
       ),
     );
 
     expect(await database.select(database.transactions).get(), isEmpty);
+  });
+
+  test('una transferencia en la misma moneda no guarda toAmount', () async {
+    await dataSource.saveTransaction(
+      TransferEntity(
+        id: '',
+        remoteId: 'tx-same',
+        amount: 100,
+        toAmount: 999,
+        note: 'entre cuentas en pesos',
+        date: DateTime(2026, 12, 14, 11),
+        isPrivate: false,
+        ownerId: _userId,
+        vaultId: _vaultId,
+        fromAccountId: _dopAccount,
+        toAccountId: _dopAccount2,
+      ),
+    );
+
+    final row = await database.select(database.transactions).getSingle();
+    expect(row.toAmount, isNull, reason: 'misma moneda: no hay monto de destino');
+    expect(row.currency, 'DOP');
+  });
+
+  test('editar entre monedas conserva el monto de destino', () async {
+    await dataSource.saveTransaction(
+      TransferEntity(
+        id: '',
+        remoteId: 'tx-cross-edit',
+        amount: 6200,
+        toAmount: 100,
+        note: 'cambiar',
+        date: DateTime(2026, 12, 14, 11),
+        isPrivate: false,
+        ownerId: _userId,
+        vaultId: _vaultId,
+        fromAccountId: _dopAccount,
+        toAccountId: _usdAccount,
+      ),
+    );
+    final stored = await database.select(database.transactions).getSingle();
+
+    final edited = TransferEntity(
+      id: '',
+      remoteId: 'tx-cross-edit',
+      amount: 3100,
+      toAmount: 50,
+      note: 'cambiar',
+      date: DateTime(2026, 12, 14, 11),
+      isPrivate: false,
+      ownerId: _userId,
+      vaultId: _vaultId,
+      fromAccountId: _dopAccount,
+      toAccountId: _usdAccount,
+      currency: stored.currency,
+      fxRate: stored.fxRate,
+      fxDate: stored.fxDate == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(stored.fxDate!),
+    );
+    await dataSource.updateTransaction(edited);
+
+    final row = await database.select(database.transactions).getSingle();
+    expect(row.amount, 3100);
+    expect(row.toAmount, 50);
+    expect(row.fxRate, 62.0);
+    final usd = await (database.select(database.accounts)
+          ..where((a) => a.remoteId.equals(_usdAccount)))
+        .getSingle();
+    expect(usd.balance, 350.0);
   });
 
   test('el mapper de Firestore conserva moneda, tasa y fecha de tasa', () {

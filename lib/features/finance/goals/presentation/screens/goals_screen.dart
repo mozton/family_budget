@@ -109,11 +109,7 @@ class GoalsScreen extends StatelessWidget {
                         const SizedBox(height: 4),
 
                         const SizedBox(height: 20),
-                        _TotalCard(
-                          saved: state.totalSaved,
-                          target: state.totalTarget,
-                          goals: state.active.length,
-                        ),
+                        _TotalCard(goals: state.active),
                       ],
                     ),
                   ),
@@ -202,18 +198,26 @@ class GoalsScreen extends StatelessWidget {
 }
 
 class _TotalCard extends StatelessWidget {
-  final double saved;
-  final double target;
-  final int goals;
+  /// Metas activas. Se suman por moneda: pesos y dólares no se mezclan.
+  final List<GoalEntity> goals;
 
-  const _TotalCard({
-    required this.saved,
-    required this.target,
-    required this.goals,
-  });
+  const _TotalCard({required this.goals});
+
+  double _saved(String currency) => goals
+      .where((goal) => goal.currency == currency)
+      .fold<double>(0, (sum, goal) => sum + goal.savedAmount);
+
+  double _target(String currency) => goals
+      .where((goal) => goal.currency == currency)
+      .fold<double>(0, (sum, goal) => sum + goal.targetAmount);
 
   @override
   Widget build(BuildContext context) {
+    final saved = _saved('DOP');
+    final target = _target('DOP');
+    final savedUsd = _saved('USD');
+    final targetUsd = _target('USD');
+    final hasUsd = goals.any((goal) => goal.currency == 'USD');
     final progress = target <= 0 ? 0.0 : (saved / target).clamp(0.0, 1.0);
 
     return Container(
@@ -256,6 +260,18 @@ class _TotalCard extends StatelessWidget {
               letterSpacing: -0.5,
             ),
           ),
+          if (hasUsd) ...[
+            const SizedBox(height: 2),
+            Text(
+              'USD ${_money.format(savedUsd)} · objetivo '
+              'USD ${_money.format(targetUsd)}',
+              style: GoogleFonts.quicksand(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -268,10 +284,10 @@ class _TotalCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            goals == 0
+            goals.isEmpty
                 ? 'Aún no tienes metas: crea la primera y empieza a guardar.'
-                : '$goals ${goals == 1 ? "meta activa" : "metas activas"} · '
-                      'objetivo DOP ${_money.format(target)}',
+                : '${goals.length} ${goals.length == 1 ? "meta activa" : "metas activas"}'
+                      '${goals.any((goal) => goal.currency == "DOP") ? " · objetivo DOP ${_money.format(target)}" : ""}',
             style: GoogleFonts.quicksand(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -377,7 +393,7 @@ class GoalCard extends StatelessWidget {
                     GoalProgressBar(progress: goal.progress, color: accent),
                     const SizedBox(height: 7),
                     Text(
-                      'DOP ${_money.format(goal.savedAmount)} '
+                      '${goal.currency} ${_money.format(goal.savedAmount)} '
                       'DE ${_money.format(goal.targetAmount)}'
                       '${goal.targetDate == null ? '' : ' · ${DateFormat('dd/MM/yyyy').format(goal.targetDate!)}'}',
                       maxLines: 1,

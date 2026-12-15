@@ -22,6 +22,7 @@ extension TransactionFirebaseMapper on TransactionEntity {
       'currency': currency,
       'fxRate': fxRate,
       'fxDate': serializeRemoteDate(fxDate),
+      'toAmount': toAmount,
       'updatedAt': serializeRemoteDate(updatedAt ?? DateTime.now().toUtc()),
       'deletedAt': serializeRemoteDate(deletedAt),
     };
@@ -69,6 +70,7 @@ extension TransactionFirebaseMapper on TransactionEntity {
     final currency = (map['currency'] as String?) ?? 'DOP';
     final fxRate = (map['fxRate'] as num?)?.toDouble() ?? 1.0;
     final fxDate = parseRemoteDate(map['fxDate']);
+    final toAmount = (map['toAmount'] as num?)?.toDouble();
 
     switch (map['type'] as String?) {
       case 'expense':
@@ -87,6 +89,7 @@ extension TransactionFirebaseMapper on TransactionEntity {
           currency: currency,
           fxRate: fxRate,
           fxDate: fxDate,
+          toAmount: toAmount,
           accountId: map['fromAccountId'] as String? ?? '',
           categoryId: map['categoryId'] as String? ?? '',
         );
@@ -106,6 +109,7 @@ extension TransactionFirebaseMapper on TransactionEntity {
           currency: currency,
           fxRate: fxRate,
           fxDate: fxDate,
+          toAmount: toAmount,
           accountId: map['toAccountId'] as String? ?? '',
           categoryId: map['categoryId'] as String? ?? '',
         );
@@ -125,6 +129,7 @@ extension TransactionFirebaseMapper on TransactionEntity {
           currency: currency,
           fxRate: fxRate,
           fxDate: fxDate,
+          toAmount: toAmount,
           fromAccountId: map['fromAccountId'] as String? ?? '',
           toAccountId: map['toAccountId'] as String? ?? '',
         );

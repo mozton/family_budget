@@ -38,4 +38,8 @@ class Transactions extends Table with SyncMetadataColumns {
 
   /// Fecha de la tasa usada (epoch ms). `null` en movimientos en pesos.
   IntColumn get fxDate => integer().nullable()();
+
+  /// Monto que recibe la cuenta de destino en una transferencia entre monedas.
+  /// `null` significa que es igual a [amount] (misma moneda).
+  RealColumn get toAmount => real().nullable()();
 }

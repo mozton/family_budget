@@ -1,3 +1,5 @@
+import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
+import 'package:family_budget/features/finance/accounts/domain/repositories/account_repository.dart';
 import 'package:family_budget/features/finance/goals/domain/entities/goal_entity.dart';
 import 'package:family_budget/features/finance/goals/domain/usecases/ensure_savings_account.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/transfer_entity.dart';
@@ -13,12 +15,14 @@ import 'package:uuid/uuid.dart';
 /// probada (`Saldo insuficiente en …`).
 class ContributeToGoal {
   final TransactionRepository transactions;
+  final AccountRepository accounts;
   final EnsureSavingsAccount ensureSavingsAccount;
   final String ownerId;
   final String vaultId;
 
   ContributeToGoal({
     required this.transactions,
+    required this.accounts,
     required this.ensureSavingsAccount,
     required this.ownerId,
     required this.vaultId,
@@ -40,7 +44,18 @@ class ContributeToGoal {
       );
     }
 
-    final savings = await ensureSavingsAccount();
+    final source = await _findAccount(fromAccountRemoteId);
+    if (source == null) {
+      throw Exception('La cuenta de origen no existe.');
+    }
+    if (source.currency != goal.currency) {
+      throw Exception(
+        'La meta "${goal.name}" es en ${goal.currency}: elige una cuenta en '
+        'esa moneda.',
+      );
+    }
+
+    final savings = await ensureSavingsAccount(currency: goal.currency);
     if (fromAccountRemoteId == savings.remoteId) {
       throw ArgumentError(
         'Elige una cuenta distinta de "${savings.name}" para aportar.',
@@ -65,5 +80,16 @@ class ContributeToGoal {
 
     await transactions.save(transfer);
     return transfer;
+  }
+
+  Future<AccountEntity?> _findAccount(String ref) async {
+    final all = await accounts.getAccounts();
+    for (final account in all) {
+      if (!account.isDeleted &&
+          (account.id == ref || account.remoteId == ref)) {
+        return account;
+      }
+    }
+    return null;
   }
 }
