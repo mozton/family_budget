@@ -68,7 +68,7 @@ class AccountItem extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               name,
               style: GoogleFonts.quicksand(
@@ -78,10 +78,14 @@ class AccountItem extends StatelessWidget {
               ),
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 2), // Un pequeño espacio
+            const SizedBox(height: 1), // Un pequeño espacio
             // 💡 3. Nuevo Text para el Balance
+            // Los dos saldos van en una sola línea (con `·`) para que la
+            // tarjeta quepa en el alto fijo del selector y sigan siendo 4
+            // iconos por fila. Si no cabe, se corta con puntos.
             Text(
-              "DOP ${NumberFormat("#,##0", "en_US").format(amount)}",
+              "DOP ${NumberFormat("#,##0", "en_US").format(amount)}"
+              "${usdAmount != 0 ? " · USD ${NumberFormat("#,##0", "en_US").format(usdAmount)}" : ""}",
               style: GoogleFonts.quicksand(
                 fontSize: 9, // Letra un poco más pequeña que el título
                 fontWeight: FontWeight.w700,
@@ -90,17 +94,6 @@ class AccountItem extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            if (usdAmount != 0)
-              Text(
-                "USD ${NumberFormat("#,##0", "en_US").format(usdAmount)}",
-                style: GoogleFonts.quicksand(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? const Color(0xFF1F2937) : Colors.grey[400],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
           ],
         ),
       ),
