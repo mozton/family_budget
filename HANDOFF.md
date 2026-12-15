@@ -191,9 +191,10 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
    repetir `1.0.0 (N)`).
 3. **Monedas — siguiente** (ver `docs/MONEDAS.md`): reportes en dos monedas; un
    movimiento en USD sin tasa (`fxRate` 1, anterior a v7) se cuenta 1:1 en el
-   chip de resumen de Movimientos. Las tarjetas de cuenta y el selector muestran
-   los dos saldos; el detalle de meta solo muestra el saldo de la moneda de la
-   meta.
+   chip de resumen de Movimientos. En los formularios, el selector de cuentas
+   muestra el saldo nativo de la moneda activa (DOP o USD, sin convertir); las
+   categorías siguen en DOP porque su presupuesto es en pesos, y un gasto en
+   USD suma su equivalente en DOP al acumulado de la categoría.
 4. **App Store** (ver `docs/APP_STORE.md`): publicar la política (GitHub Pages),
    cuenta demo, capturas, DSA (estado de comerciante), metadatos, y comprobar
    si el build llegó a revisión. TestFlight interno: los probadores son usuarios

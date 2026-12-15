@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:family_budget/core/database/app_database.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
+import 'package:family_budget/features/finance/accounts/presentation/widgets/account_item.dart';
 import 'package:family_budget/features/finance/transactions/data/datasources/transaction_local_datasource_impl.dart';
 import 'package:family_budget/features/finance/transactions/data/models/transaction_firebase_mapper.dart';
 import 'package:family_budget/features/finance/transactions/domain/entities/expense_entity.dart';
@@ -22,6 +23,7 @@ void main() {
   double rate = 62.0;
 
   setUp(() async {
+    rate = 62.0;
     database = AppDatabase.forTesting(NativeDatabase.memory());
     dataSource = TransactionLocalDataSourceImpl(
       database: database,
@@ -352,6 +354,71 @@ void main() {
     expect(old.currency, 'DOP');
     expect(old.fxRate, 1.0);
     expect(old.fxDate, isNull);
+  });
+
+  test('un gasto en USD suma a la categoría su equivalente en DOP',
+      () async {
+    await database.into(database.categories).insert(
+      CategoriesCompanion.insert(
+        remoteId: const Value('cat-1'),
+        name: 'Comida',
+        iconCodePoint: 0xe000,
+        colorValue: 0xFF000000,
+        type: 1,
+        date: DateTime(2026, 12, 14, 9),
+        ownerId: _userId,
+        vaultId: const Value(_vaultId),
+        currentAmount: const Value(0),
+      ),
+    );
+
+    await dataSource.saveTransaction(
+      ExpenseEntity(
+        id: '',
+        remoteId: 'tx-usd-cat',
+        amount: 50,
+        note: 'cena',
+        date: DateTime(2026, 12, 14, 10),
+        isPrivate: false,
+        ownerId: _userId,
+        vaultId: _vaultId,
+        accountId: _usdAccount,
+        categoryId: 'cat-1',
+        currency: 'USD',
+      ),
+    );
+
+    final category = await database.select(database.categories).getSingle();
+    // El presupuesto de la categoría está en DOP: 50 USD × 62 = 3 100 DOP.
+    expect(category.currentAmount, 3100.0);
+  });
+
+  testWidgets('la tarjeta de la cuenta muestra solo la moneda pedida', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              AccountItem(
+                name: 'Lafise',
+                amount: 50,
+                currency: 'USD',
+                isSelected: false,
+                icon: const IconData(0xe000),
+                color: Colors.blue,
+                onTap: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Lafise'), findsOneWidget);
+    expect(find.text('USD 50'), findsOneWidget);
+    expect(find.textContaining('DOP'), findsNothing);
   });
 
   testWidgets('el campo de monto muestra la moneda del formulario', (

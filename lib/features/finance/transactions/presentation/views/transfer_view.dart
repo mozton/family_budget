@@ -167,6 +167,7 @@ class _TransferViewState extends State<TransferView> {
                 const SelectionTitle(title: 'Transferir desde'),
                 const SizedBox(height: 10),
                 AccountSelector(
+                  currency: fromCurrency,
                   selectedAccountId: fromAccount?.id,
                   onAccountSelected: (account) {
                     setState(() {
@@ -196,6 +197,7 @@ class _TransferViewState extends State<TransferView> {
                 const SelectionTitle(title: 'Transferir a'),
                 const SizedBox(height: 10),
                 AccountSelector(
+                  currency: toCurrency,
                   selectedAccountId: toAccount?.id,
                   onAccountSelected: (account) {
                     setState(() {

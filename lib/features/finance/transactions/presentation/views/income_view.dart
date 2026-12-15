@@ -146,6 +146,7 @@ class _IncomeViewState extends State<IncomeView> {
 
                   // ── Account Selector ─────────────────────────────────────────
                   AccountSelector(
+                    currency: currency,
                     selectedAccountId: selectedAccount?.id,
                     onAccountSelected: (account) {
                       setState(() => selectedAccount = account);

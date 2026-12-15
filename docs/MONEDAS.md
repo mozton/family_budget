@@ -30,7 +30,12 @@ vaults.currency = moneda base (DOP)        categories.targetAmount = en DOP
   `usd_balance` y deja `balance` en 0. El campo `currency` queda solo como
   etiqueta de la cuenta de ahorro de cada moneda.
 - **Gastos e ingresos**: el formulario trae selector de moneda; ese importe
-  mueve el saldo de esa moneda en la cuenta.
+  mueve el saldo de esa moneda en la cuenta. El **selector de cuentas muestra
+  el saldo nativo de la moneda activa** (en USD, su `usd_balance`, sin
+  convertir). **Las categorías no tienen saldo en dólares**: su presupuesto y
+  acumulado están en DOP y se muestran en DOP; un movimiento en USD suma a la
+  categoría su equivalente en DOP con la tasa congelada (el cálculo se hace al
+  guardar, no al cambiar el selector).
 - **Transferencias**: se eligen *moneda de origen* y *moneda de destino*. Si son
   distintas hay cambio de moneda (`to_amount` obligatorio, tasa sugerida del
   día) y se permite **la misma cuenta** (comprar/vender dólares dentro de ella).

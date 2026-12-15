@@ -14,6 +14,9 @@ class CategoryItem extends StatelessWidget {
   final bool isSelected;
   final double amount; // 💡 1. Nueva propiedad para el monto
   final double budget;
+
+  /// Moneda en la que se muestran [amount] y [budget] ('DOP' o 'USD').
+  final String currency;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -26,6 +29,7 @@ class CategoryItem extends StatelessWidget {
     required this.budget,
     this.amount =
         0.0, // 💡 2. Valor inicial en 0.0 para no romper tu código actual
+    this.currency = 'DOP',
     this.onTap,
     this.onLongPress,
     super.key,
@@ -86,7 +90,7 @@ class CategoryItem extends StatelessWidget {
 
               // 💡 3. Nuevo Text para el Balance
               Text(
-                "\$${NumberFormat("#,##0", "en_US").format(amount)}",
+                "$currency ${NumberFormat('#,##0', 'en_US').format(amount)}",
                 style: GoogleFonts.quicksand(
                   fontSize: 9, // Letra un poco más pequeña que el título
                   fontWeight: FontWeight.w700,
@@ -98,7 +102,7 @@ class CategoryItem extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
-                "\$${NumberFormat("#,##0", "en_US").format(budget)}",
+                "$currency ${NumberFormat('#,##0', 'en_US').format(budget)}",
                 style: GoogleFonts.quicksand(
                   fontSize: 7, // Letra un poco más pequeña que el título
                   fontWeight: FontWeight.w700,

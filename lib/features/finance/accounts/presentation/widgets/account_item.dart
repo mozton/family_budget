@@ -4,11 +4,9 @@ import 'package:intl/intl.dart';
 
 class AccountItem extends StatelessWidget {
   final String name;
+  /// Saldo que se muestra, en la moneda indicada por [currency].
   final double amount;
   final String currency;
-
-  /// Saldo en dólares de la misma cuenta (se muestra si no es cero).
-  final double usdAmount;
   final bool isSelected;
   final IconData icon;
   final Color color;
@@ -19,7 +17,6 @@ class AccountItem extends StatelessWidget {
     super.key,
     required this.name,
     required this.amount,
-    this.usdAmount = 0,
     this.currency = 'DOP',
     required this.isSelected,
     required this.icon,
@@ -80,12 +77,11 @@ class AccountItem extends StatelessWidget {
             ),
             const SizedBox(height: 1), // Un pequeño espacio
             // 💡 3. Nuevo Text para el Balance
-            // Los dos saldos van en una sola línea (con `·`) para que la
-            // tarjeta quepa en el alto fijo del selector y sigan siendo 4
-            // iconos por fila. Si no cabe, se corta con puntos.
+            // Se muestra el saldo de la moneda que el formulario está usando
+            // (el selector de moneda decide cuál): una sola línea, así caben
+            // los 4 iconos por fila sin desbordar.
             Text(
-              "DOP ${NumberFormat("#,##0", "en_US").format(amount)}"
-              "${usdAmount != 0 ? " · USD ${NumberFormat("#,##0", "en_US").format(usdAmount)}" : ""}",
+              "$currency ${NumberFormat('#,##0', 'en_US').format(amount)}",
               style: GoogleFonts.quicksand(
                 fontSize: 9, // Letra un poco más pequeña que el título
                 fontWeight: FontWeight.w700,

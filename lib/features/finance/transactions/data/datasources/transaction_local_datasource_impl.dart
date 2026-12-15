@@ -439,6 +439,13 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
     final factor = isReverting ? -1.0 : 1.0;
     final mustExist = !isReverting;
 
+    // El presupuesto de la categoría está en DOP: un movimiento en dólares
+    // suma a la categoría su equivalente en pesos (con la tasa congelada).
+    final categoryAmount = transaction.currency == Currencies.usd
+        ? transaction.amount *
+              (transaction.fxRate > 1 ? transaction.fxRate : 1.0)
+        : transaction.amount;
+
     if (transaction is ExpenseEntity) {
       // Gasto: baja el saldo de la cuenta (en su moneda) y suma al gastado de
       // la categoría.
@@ -450,7 +457,7 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       );
       await _updateCategoryAmount(
         transaction.categoryId,
-        transaction.amount * factor,
+        categoryAmount * factor,
       );
     } else if (transaction is IncomeEntity) {
       // Ingreso: sube el saldo de la cuenta y suma al acumulado de la
@@ -463,7 +470,7 @@ class TransactionLocalDataSourceImpl implements TransactionLocalDataSource {
       );
       await _updateCategoryAmount(
         transaction.categoryId,
-        transaction.amount * factor,
+        categoryAmount * factor,
       );
     } else if (transaction is TransferEntity) {
       // Transferencia: mueve el dinero entre cuentas. Si hay `toAmount`, el

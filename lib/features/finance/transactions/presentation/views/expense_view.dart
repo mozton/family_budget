@@ -122,6 +122,7 @@ class _ExpenseViewState extends State<ExpenseView> {
                   const SelectionTitle(title: 'CUENTA (con que pagaste)'),
                   const SizedBox(height: 10),
                   AccountSelector(
+                    currency: currency,
                     selectedAccountId: selectedAccount?.id,
                     onAccountSelected: (account) {
                       setState(() => selectedAccount = account);

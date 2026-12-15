@@ -10,6 +10,9 @@ class AccountSelector extends StatelessWidget {
   final String? selectedAccountId; // null si ninguna seleccionada
   final ValueChanged<AccountEntity> onAccountSelected;
 
+  /// Moneda cuyo saldo se muestra ('DOP' o 'USD'). Cada cuenta tiene los dos.
+  final String currency;
+
   // 💡 CORRECCIÓN: Definimos explícitamente que onLongPress debe recibir un AccountEntity
   final ValueChanged<AccountEntity> onLongPress;
 
@@ -18,6 +21,7 @@ class AccountSelector extends StatelessWidget {
     required this.selectedAccountId,
     required this.onAccountSelected,
     required this.onLongPress,
+    this.currency = 'DOP',
   });
 
   @override
@@ -53,9 +57,10 @@ class AccountSelector extends StatelessWidget {
 
               return AccountItem(
                 name: account.name,
-                amount: account.balance,
-                usdAmount: account.usdBalance,
-                currency: account.currency,
+                amount: currency == 'USD'
+                    ? account.usdBalance
+                    : account.balance,
+                currency: currency,
                 isSelected: isSelected,
                 icon: account.icon,
                 color: account.color,

@@ -385,6 +385,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         const SelectionTitle(title: 'Transferir desde'),
         const SizedBox(height: 10),
         AccountSelector(
+          currency: transaction.currency,
           selectedAccountId: _fromAccountId,
           onAccountSelected: (account) {
             setState(() => _fromAccountId = account.remoteId);
@@ -398,6 +399,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         const SelectionTitle(title: 'Transferir a'),
         const SizedBox(height: 10),
         AccountSelector(
+          currency: _toCurrency(),
           selectedAccountId: _toAccountId,
           onAccountSelected: (account) {
             setState(() => _toAccountId = account.remoteId);
@@ -417,6 +419,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         const SelectionTitle(title: 'Cuenta (con la que pagaste)'),
         const SizedBox(height: 10),
         AccountSelector(
+          currency: transaction.currency,
           selectedAccountId: _accountId,
           onAccountSelected: (account) {
             setState(() => _accountId = account.remoteId);
@@ -462,6 +465,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       const SelectionTitle(title: 'Cuenta (donde ingresó)'),
       const SizedBox(height: 10),
       AccountSelector(
+        currency: transaction.currency,
         selectedAccountId: _accountId,
         onAccountSelected: (account) {
           setState(() => _accountId = account.remoteId);
