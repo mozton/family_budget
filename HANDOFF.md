@@ -1,7 +1,6 @@
 # HANDOFF — family_budget · **nidoa**
 
-Documento de traspaso. Actualizado: **2026-12-07** (sesión de CI/TestFlight y
-sesión de preparación del envío a App Store).
+Documento de traspaso. Actualizado: **2026-12-15** (metas de ahorro, monedas DOP/USD y Xcode Cloud).
 
 Workspace: `/Users/zamirflorentinoortega/Desktop/flutter/family_budget`
 Rama: `main` · último commit: `55e8f62` **+ cambios de esta sesión sin commitear** · tag `v1.0.0` → `d78d961` (3 commits atrás)
@@ -28,7 +27,7 @@ Estado del código: **estable y verificado**.
 | Comprobación | Resultado |
 |---|---|
 | `dart analyze` | **0 errores, 0 warnings** (11 avisos informativos preexistentes) |
-| `flutter test` | **144/144** en verde (31 archivos de prueba) |
+| `flutter test` | **151/151** en verde (33 archivos de prueba) |
 | Build iOS **device release** | OK · `Runner.app` **51.5 MB** (antes 745 MB) |
 | Build iOS **device debug** | 16m13s en frío · **~50 s en caliente** |
 | App instalada en iPhone 14 Pro | `nidoa 1.0.0 (1)` — bundle `familyBudget.com` |
@@ -156,12 +155,49 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   (`currency`, `fx_rate`, `fx_date`); Inicio y Presupuesto convierten con la
   tasa del movimiento; Movimientos muestra la moneda de cada fila. Las
   transferencias entre monedas distintas se rechazan con aviso.
-- Pendiente: pantalla de tasa manual, transferencias entre monedas, chip de
-  resumen de Movimientos y metas en USD.
+- **v8 (fase 4)**: `transactions.to_amount` para transferencias entre monedas
+  (monto de destino + tasa implícita DOP/USD). En «Transferir» aparece «Monto a
+  recibir» editable cuando las cuentas son de monedas distintas.
+- **Perfil → Tasa del dólar**: pantalla para ver la tasa vigente, actualizarla,
+  fijar una manual y volver a la de la API.
+- **v9 (fase 5)**: `goals.currency`; una cuenta de ahorro por moneda
+  («Ahorros» / «Ahorros USD»); aportes y retiros exigen cuentas de la moneda de
+  la meta. El chip de resumen de Movimientos muestra el equivalente en DOP, y
+  la edición de una transferencia entre monedas permite cambiar el monto de
+  destino.
+- Pendiente: reportes en dos monedas, total de metas en Inicio separado por
+  moneda.
 - De paso se corrigió que editar una cuenta perdía `isSavings` (editar
   «Ahorros» la dejaba de ser).
 
 ## 4. PENDIENTES
+
+### E. Pendiente inmediato (2026-12-15)
+
+1. **`git` tiene trabajo sin commitear** (metas de ahorro, monedas DOP/USD fases
+   1-5, `ios/ci_scripts/ci_post_clone.sh`, docs). Revisar `git status` y hacer
+   commit. El usuario pidió **no commitear hasta terminar** la sesión.
+2. **Xcode Cloud**: seguir `docs/XCODE_CLOUD.md`. El fallo de `Compilación 7`
+   (`Generated.xcconfig` y `Pods-Runner-frameworks-*.xcfilelist` no encontrados)
+   se arregla con `ios/ci_scripts/ci_post_clone.sh` **una vez subido a `main`**.
+   Falta además: añadir las 8 variables `FIREBASE_*` al workflow, quitar
+   *Archive – macOS* y activar el número de build automático (Apple rechaza
+   repetir `1.0.0 (N)`).
+3. **Monedas — siguiente** (ver `docs/MONEDAS.md`): reportes en dos monedas;
+   el total de metas de **Inicio** aún no separa DOP/USD (la pantalla de Metas
+   sí); un movimiento en USD sin tasa (`fxRate` 1, anterior a v7) se cuenta 1:1
+   en el chip de resumen de Movimientos.
+4. **App Store** (ver `docs/APP_STORE.md`): publicar la política (GitHub Pages),
+   cuenta demo, capturas, DSA (estado de comerciante), metadatos, y comprobar
+   si el build llegó a revisión. TestFlight interno: los probadores son usuarios
+   del equipo; las reglas de Firestore de `goals` ya están desplegadas.
+5. **Fase 5B** pendiente: privacidad de cuentas y categorías, reportes /
+   exportación CSV-PDF, overview real, Google Sign-In.
+6. **Fase 6**: recalcular saldos y acumulados desde las transacciones.
+7. **Higiene**: mover el tag `v1.0.0` (está varios commits atrás) o crear
+   `v1.0.1` antes del próximo release; probar en el teléfono los arreglos de
+   UI ya hechos (editar/borrar categoría desde el menú, tombstone en el segundo
+   móvil).
 
 ### A. TestFlight
 
