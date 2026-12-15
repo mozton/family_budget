@@ -160,6 +160,11 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   recibir» editable cuando las cuentas son de monedas distintas.
 - **Perfil → Tasa del dólar**: pantalla para ver la tasa vigente, actualizarla,
   fijar una manual y volver a la de la API.
+- **Entrada por voz (2026-12-15)**: `speech_to_text` + parser local en español
+  (`docs/VOZ.md`). Botón «Dictar» en Gasto/Ingreso/Transferir; prellena el
+  formulario, hoja de confirmación (Guardar/Editar/Cancelar), transferencias
+  siempre confirman, SnackBar DESHACER al guardar, anti-duplicado 10 s y ajuste
+  «Guardar por voz sin confirmar» en Perfil. Permisos iOS/Android añadidos.
 - **Cuenta con dos saldos (esquema v10)**: `accounts.usd_balance`; cada cuenta
   tiene saldo en DOP y en USD. Gastos/ingresos eligen moneda; las transferencias
   eligen moneda de origen y destino (cambio de moneda permitido en la misma
@@ -179,6 +184,12 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
 ## 4. PENDIENTES
 
 ### E. Pendiente inmediato (2026-12-15)
+
+0. **Idioma EN/ES y moneda principal** (plan aprobado en la sesión, aún sin
+   implementar): `flutter_localizations` + ARB es/en con selector en Perfil →
+   Configuraciones de cuenta; moneda principal como preferencia de
+   visualización y de selección por defecto (no cambia la base contable DOP).
+   Ver la propuesta en el resumen de la sesión.
 
 1. **`git` tiene trabajo sin commitear** (metas de ahorro, monedas DOP/USD fases
    1-5, `ios/ci_scripts/ci_post_clone.sh`, docs). Revisar `git status` y hacer

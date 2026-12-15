@@ -1,4 +1,5 @@
 import 'package:family_budget/core/database/app_database.dart';
+import 'package:family_budget/core/settings/voice_settings.dart';
 import 'package:family_budget/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:family_budget/features/auth/presentation/bloc/auth_event.dart';
 import 'package:family_budget/features/finance/accounts/presentation/bloc/account_bloc.dart';
@@ -121,6 +122,8 @@ class ProfileScreen extends StatelessWidget {
                 SyncStatusCard(engine: _syncEngine(context)!),
               ],
               const SizedBox(height: 40),
+              const _VoiceAutoSaveTile(),
+              const SizedBox(height: 12),
               _buildExchangeRateTile(context),
               const SizedBox(height: 12),
               _buildPrivacyTile(context),
@@ -468,6 +471,91 @@ class ProfileScreen extends StatelessWidget {
               fontWeight: FontWeight.bold,
               color: valueColor,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Interruptor de «guardar por voz sin confirmar».
+class _VoiceAutoSaveTile extends StatefulWidget {
+  const _VoiceAutoSaveTile();
+
+  @override
+  State<_VoiceAutoSaveTile> createState() => _VoiceAutoSaveTileState();
+}
+
+class _VoiceAutoSaveTileState extends State<_VoiceAutoSaveTile> {
+  bool _enabled = false;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    VoiceSettings.autoSaveEnabled().then((value) {
+      if (!mounted) return;
+      setState(() {
+        _enabled = value;
+        _loading = false;
+      });
+    });
+  }
+
+  Future<void> _toggle(bool value) async {
+    setState(() => _enabled = value);
+    await VoiceSettings.setAutoSaveEnabled(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFF3F4F6)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            TablerIcons.microphone,
+            size: 20,
+            color: Color(0xFF7C3AED),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Guardar por voz sin confirmar',
+                  style: GoogleFonts.quicksand(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: const Color(0xFF1F2937),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Si la frase es clara, se guarda directo. Siempre puedes '
+                  'deshacer.',
+                  style: GoogleFonts.quicksand(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey[500],
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: _enabled,
+            activeThumbColor: const Color(0xFF9333EA),
+            onChanged: _loading ? null : _toggle,
           ),
         ],
       ),

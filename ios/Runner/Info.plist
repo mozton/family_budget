@@ -47,5 +47,9 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>nidoa usa el micrófono para que dictes tus gastos, ingresos y transferencias.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>nidoa convierte tu voz en texto para registrar movimientos sin escribir.</string>
 </dict>
 </plist>

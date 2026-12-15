@@ -17,6 +17,10 @@ import 'package:family_budget/features/finance/categories/presentation/utils/cat
 
 import 'package:family_budget/features/finance/categories/presentation/widgets/category_selector.dart';
 import 'package:family_budget/core/currency/currency.dart';
+import 'package:family_budget/core/settings/voice_settings.dart';
+import 'package:family_budget/features/finance/transactions/domain/voice/voice_parser.dart';
+import 'package:family_budget/features/finance/transactions/presentation/widgets/voice_entry.dart';
+import 'package:uuid/uuid.dart';
 import 'package:family_budget/features/finance/accounts/presentation/widgets/currency_selector.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_bloc.dart';
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
@@ -48,6 +52,117 @@ class _IncomeViewState extends State<IncomeView> {
   AccountEntity? selectedAccount;
   bool _saving = false;
   int _mutationAtSave = 0;
+
+  AccountEntity? _findAccountByName(String? name) {
+    if (name == null) return null;
+    for (final account in context.read<AccountBloc>().state.accounts) {
+      if (account.name == name) return account;
+    }
+    return null;
+  }
+
+  CategoryEntity? _findCategoryByName(String? name) {
+    if (name == null) return null;
+    for (final category in context.read<CategoryBloc>().state.categories) {
+      if (category.type == CategoryType.income && category.name == name) {
+        return category;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _onVoiceCommand(VoiceParsedCommand command) async {
+    final category = _findCategoryByName(command.categoryName);
+    final account = _findAccountByName(command.accountName);
+    setState(() {
+      if (command.amount != null) {
+        amountController.text = command.amount!.toStringAsFixed(2);
+      }
+      if (command.currency != null) currency = command.currency!;
+      if (command.note.isNotEmpty) noteController.text = command.note;
+      if (category != null) selectedCategory = category;
+      if (account != null) selectedAccount = account;
+    });
+    if (command.kind != null && command.kind != VoiceKind.income) {
+      _showError(command.kind == VoiceKind.expense
+            ? 'Parece un gasto: cambia a la pestaña Gasto si es así.'
+            : 'Parece una transferencia: cambia a la pestaña Transferir si es así.',);
+    }
+    if (command.doubts.isNotEmpty) _showError(command.doubts.first);
+    final autoSave = await VoiceSettings.autoSaveEnabled();
+    if (!mounted) return;
+    var decision = VoiceDecision.save;
+    if (!(autoSave && command.confident)) {
+      decision = await showVoiceDecisionSheet(
+        context,
+        title: command.kind == VoiceKind.income
+            ? '¿Registrar ingreso?'
+            : '¿Registrar gasto?',
+        lines: [
+          if (command.amount != null)
+            '${command.currency ?? currency} ${command.amount!.toStringAsFixed(2)}',
+          if (category != null) 'Categoría: ${category.name}',
+          if (account != null) 'Cuenta: ${account.name}',
+          if (noteController.text.isNotEmpty) 'Nota: ${noteController.text}',
+        ],
+        doubts: command.doubts,
+      );
+    }
+    if (!mounted) return;
+    if (decision == VoiceDecision.save) _saveVoice(command);
+  }
+
+  void _saveVoice(VoiceParsedCommand command) {
+    if (selectedCategory == null || selectedAccount == null) {
+      _showError('Revisa la categoría y la cuenta: falta alguna.');
+      return;
+    }
+    if (parseAmount(amountController.text) <= 0) {
+      _showError('El monto debe ser mayor a cero');
+      return;
+    }
+    if (VoiceDedupe.isDuplicate(command)) {
+      _showError('Ese movimiento ya se registró.');
+      return;
+    }
+    final remoteId = const Uuid().v4();
+    _submit(remoteId: remoteId);
+    showVoiceSavedSnack(context, label: 'Ingreso guardado', remoteId: remoteId);
+  }
+
+  void _submit({String? remoteId}) {
+    if (selectedCategory == null) {
+      _showError('Por favor selecciona una categoría');
+      return;
+    }
+    if (selectedAccount == null) {
+      _showError('Por favor selecciona la cuenta');
+      return;
+    }
+    final amount = parseAmount(amountController.text);
+    if (amount <= 0) {
+      _showError('El monto debe ser mayor a cero');
+      return;
+    }
+
+    _mutationAtSave = context.read<TransactionBloc>().state.mutationCount;
+    setState(() => _saving = true);
+    context.read<TransactionBloc>().add(
+      AddIncomeEvent(
+        amount: amount,
+        currency: currency,
+        note: noteController.text,
+        date: dateTime,
+        isPrivate: isPrivate,
+        icon: selectedCategory!.icon,
+        color: selectedCategory!.color ?? Colors.green,
+        category: selectedCategory!,
+        account: selectedAccount!,
+        vaultId: 0,
+        remoteId: remoteId,
+      ),
+    );
+  }
 
   void _resetData(BuildContext context) {
     setState(() {
@@ -111,6 +226,10 @@ class _IncomeViewState extends State<IncomeView> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
               child: Column(
                 children: [
+                  VoiceEntryButton(
+                    expectedKind: VoiceKind.income,
+                    onParsed: _onVoiceCommand,
+                  ),
                   TextfieldAmountInput(
                     color: const Color(0xFF10B981),
                     controller: amountController,
@@ -181,41 +300,7 @@ class _IncomeViewState extends State<IncomeView> {
 
                   AnimatedGenericButton(
                     label: 'Registrar Ingreso',
-                    onPressed: () {
-                      if (selectedCategory == null) {
-                        _showError('Por favor selecciona una categoría');
-                        return;
-                      }
-                      if (selectedAccount == null) {
-                        _showError('Por favor selecciona la cuenta');
-                        return;
-                      }
-                      final amount = parseAmount(amountController.text);
-                      if (amount <= 0) {
-                        _showError('El monto debe ser mayor a cero');
-                        return;
-                      }
-
-                      _mutationAtSave = context
-                          .read<TransactionBloc>()
-                          .state
-                          .mutationCount;
-                      setState(() => _saving = true);
-                      context.read<TransactionBloc>().add(
-                        AddIncomeEvent(
-                          amount: amount,
-                          currency: currency,
-                          note: noteController.text,
-                          date: dateTime,
-                          isPrivate: isPrivate,
-                          icon: selectedCategory!.icon,
-                          color: selectedCategory!.color ?? Colors.green,
-                          category: selectedCategory!,
-                          account: selectedAccount!,
-                          vaultId: 0,
-                        ),
-                      );
-                    },
+                    onPressed: _submit,
                     colors: const [Color(0xFFA18CD1), Color(0xFFFBC2EB)],
                     isLoading: _saving,
                   ),

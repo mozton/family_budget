@@ -54,7 +54,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   ) async {
     final income = IncomeEntity(
       id: '',
-      remoteId: const Uuid().v4(),
+      remoteId: event.remoteId ?? const Uuid().v4(),
       amount: event.amount,
       note: event.note,
       date: event.date,
@@ -78,7 +78,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   ) async {
     final expense = ExpenseEntity(
       id: '',
-      remoteId: const Uuid().v4(),
+      remoteId: event.remoteId ?? const Uuid().v4(),
       amount: event.amount,
       note: event.note,
       date: event.date,
@@ -102,7 +102,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   ) async {
     final transfer = TransferEntity(
       id: '',
-      remoteId: const Uuid().v4(),
+      remoteId: event.remoteId ?? const Uuid().v4(),
       amount: event.amount,
       note: event.note,
       date: event.date,

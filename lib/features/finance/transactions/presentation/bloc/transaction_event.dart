@@ -19,6 +19,9 @@ class LoadTransactionsEvent extends TransactionEvent {
 class AddIncomeEvent extends TransactionEvent {
   final double amount;
 
+  /// Id remoto a usar (la voz lo genera para poder deshacer con su id).
+  final String? remoteId;
+
   /// Moneda del importe (se elige en la pantalla; 'DOP' o 'USD').
   final String currency;
   final String note;
@@ -32,6 +35,7 @@ class AddIncomeEvent extends TransactionEvent {
 
   const AddIncomeEvent({
     required this.amount,
+    this.remoteId,
     this.currency = 'DOP',
     required this.note,
     required this.date,
@@ -60,6 +64,9 @@ class AddIncomeEvent extends TransactionEvent {
 class AddExpenseEvent extends TransactionEvent {
   final double amount;
 
+  /// Id remoto a usar (la voz lo genera para poder deshacer con su id).
+  final String? remoteId;
+
   /// Moneda del importe (se elige en la pantalla; 'DOP' o 'USD').
   final String currency;
   final String note;
@@ -73,6 +80,7 @@ class AddExpenseEvent extends TransactionEvent {
 
   const AddExpenseEvent({
     required this.amount,
+    this.remoteId,
     this.currency = 'DOP',
     required this.note,
     required this.date,
@@ -101,6 +109,9 @@ class AddExpenseEvent extends TransactionEvent {
 class AddTransferEvent extends TransactionEvent {
   final double amount;
 
+  /// Id remoto a usar (la voz lo genera para poder deshacer con su id).
+  final String? remoteId;
+
   /// Moneda del monto que sale (y del monto que entra, salvo `toAmount`).
   final String currency;
 
@@ -118,6 +129,7 @@ class AddTransferEvent extends TransactionEvent {
 
   const AddTransferEvent({
     required this.amount,
+    this.remoteId,
     this.currency = 'DOP',
     this.toAmount,
     required this.note,
