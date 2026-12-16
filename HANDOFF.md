@@ -160,6 +160,14 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   recibir» editable cuando las cuentas son de monedas distintas.
 - **Perfil → Tasa del dólar**: pantalla para ver la tasa vigente, actualizarla,
   fijar una manual y volver a la de la API.
+- **Regla de Firestore de `vaults` (2026-12-15)**: `allow list` tenía un
+  `resource.data.memberIds is list` que Firestore **no puede comprobar** en la
+  consulta `memberIds array-contains uid`: la rechazaba con permission-denied
+  y la app mostraba «crea tu bóveda» (antes) / pantalla de error (ahora). Se
+  quitó ese `is list`; la regla queda `signedIn() && uid in memberIds` y
+  **desplegada**. Si se toca esa regla, probar la consulta real: con el
+  emulador (`firebase emulators:exec --only firestore ...`) o iniciando sesión
+  en un teléfono con datos limpios (la caché ocultaba el fallo).
 - **Bóveda al iniciar sesión (2026-12-15)**: la lista de bóvedas ahora sabe si
   viene de la caché (`VaultsSnapshot.fromCache`). Un vacío **de caché** (app
   recién instalada / tras borrar datos) ya no muestra el onboarding: se sigue

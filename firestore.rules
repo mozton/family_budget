@@ -30,8 +30,11 @@ service cloud.firestore {
       // El id es un UUID no adivinable. Se permite get para poder resolver
       // el vault al que apunta un código de invitación.
       allow get: if signedIn();
+      // La consulta de la app filtra con `memberIds array-contains uid`, así
+      // que la regla debe ser exactamente esa comprobación. Un `is list` extra
+      // la vuelve no comprobable y Firestore rechaza la consulta (permission
+      // denied): el usuario veía "crea tu bóveda" al iniciar sesión.
       allow list: if signedIn()
-        && resource.data.memberIds is list
         && request.auth.uid in resource.data.memberIds;
 
       allow create: if signedIn()
