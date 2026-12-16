@@ -41,11 +41,11 @@ void main() {
 }
 
 class _FakeVaultRepository implements VaultRepository {
-  final _controller = StreamController<List<VaultEntity>>.broadcast();
+  final _controller = StreamController<VaultsSnapshot>.broadcast();
   String? createdName;
 
   @override
-  Stream<List<VaultEntity>> watchUserVaults(String userId) =>
+  Stream<VaultsSnapshot> watchUserVaults(String userId) =>
       _controller.stream;
 
   @override

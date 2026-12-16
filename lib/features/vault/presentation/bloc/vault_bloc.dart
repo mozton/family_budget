@@ -28,17 +28,19 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
       final storedVaultId = await repository.getActiveVaultId(user.uid);
       _selectedVaultId = storedVaultId;
 
-      await emit.forEach<List<VaultEntity>>(
+      await emit.forEach<VaultsSnapshot>(
         repository.watchUserVaults(user.uid),
-        onData: (vaults) {
-          final active = _resolveActive(vaults);
-          if (active == null &&
-              state.activeVault != null &&
-              _selectedVaultId != null) {
-            // Firestore puede emitir primero una caché vacía mientras
-            // termina de llegar la bóveda recién creada.
-            return state.copyWith(vaults: vaults, isLoading: false);
+        onData: (snapshot) {
+          final vaults = snapshot.vaults;
+          // Con la caché local vacía (app recién instalada o datos borrados)
+          // Firestore emite primero una lista vacía que todavía no es la
+          // respuesta del servidor: eso NO es «no tienes bóveda». Se sigue
+          // mostrando la carga hasta que responda el servidor; un vacío que
+          // venga del servidor sí lleva al onboarding (p. ej. te sacaron).
+          if (vaults.isEmpty && snapshot.fromCache) {
+            return state.copyWith(isLoading: true, clearError: true);
           }
+          final active = _resolveActive(vaults);
           return VaultState(
             vaults: vaults,
             activeVault: active,

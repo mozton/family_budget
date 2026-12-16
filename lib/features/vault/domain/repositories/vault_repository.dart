@@ -1,8 +1,17 @@
 import 'package:family_budget/features/auth/domain/entities/app_user.dart';
 import 'package:family_budget/features/vault/domain/entities/vault_entity.dart';
 
+/// Resultado de escuchar las bóvedas del usuario: los datos y si vienen de la
+/// caché local (que puede estar incompleta, p. ej. tras reinstalar la app).
+class VaultsSnapshot {
+  final List<VaultEntity> vaults;
+  final bool fromCache;
+
+  const VaultsSnapshot({required this.vaults, required this.fromCache});
+}
+
 abstract class VaultRepository {
-  Stream<List<VaultEntity>> watchUserVaults(String userId);
+  Stream<VaultsSnapshot> watchUserVaults(String userId);
 
   Future<VaultEntity?> getVault(String vaultId);
 

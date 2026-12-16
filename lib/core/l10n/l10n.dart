@@ -321,4 +321,8 @@ const Map<String, String> _en = {
   'Tu nombre': "Your name",
   'Unirme a la bóveda': "Join the vault",
   'Monto': 'Amount',
+
+  '¿Tarda demasiado?': 'Taking too long?',
+  'Reintentar': 'Retry',
+  'No se pudo cargar tu bóveda': 'Your vault could not be loaded',
 };

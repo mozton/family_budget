@@ -118,17 +118,58 @@ void main() {
     expect(state.errorMessage, 'El código de invitación no es válido.');
     expect(state.isSubmitting, isFalse);
   });
+  test('una caché vacía no lleva al onboarding: sigue cargando', () async {
+    bloc.add(const VaultStarted());
+    await Future<void>.delayed(Duration.zero);
+
+    // Primera emisión de Firestore con la caché local vacía (app recién
+    // instalada): todavía no sabemos si el usuario tiene bóveda.
+    repository.emit(const [], fromCache: true);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(bloc.state.isLoading, isTrue);
+    expect(bloc.state.activeVault, isNull);
+
+    // Llega la respuesta del servidor con la bóveda real.
+    repository.emit([_vault(id: 'vault-1', name: 'Casa')]);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(bloc.state.isLoading, isFalse);
+    expect(bloc.state.activeVault?.id, 'vault-1');
+  });
+
+  test('un vacío del servidor sí deja al usuario sin bóveda', () async {
+    bloc.add(const VaultStarted());
+    await Future<void>.delayed(Duration.zero);
+    repository.emit([_vault(id: 'vault-1', name: 'Casa')]);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(bloc.state.activeVault, isNotNull);
+
+    // El servidor confirma que ya no pertenece a ninguna bóveda.
+    repository.emit(const []);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(bloc.state.isLoading, isFalse);
+    expect(bloc.state.activeVault, isNull);
+  });
+
+  test('un error de lectura queda como error y no como "sin bóveda"', () async {
+    bloc.add(const VaultStarted());
+    await Future<void>.delayed(Duration.zero);
+    repository.emitError(Exception('sin conexión'));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(bloc.state.errorMessage, isNotNull);
+    expect(bloc.state.isLoading, isFalse);
+    expect(bloc.state.activeVault, isNull);
+  });
 }
 
 class _FakeVaultRepository implements VaultRepository {
-  final _controller = StreamController<List<VaultEntity>>.broadcast();
+  final _controller = StreamController<VaultsSnapshot>.broadcast();
   String? activeVaultId;
   String? createdName;
   String? joinedCode;
   VaultException? joinError;
 
   @override
-  Stream<List<VaultEntity>> watchUserVaults(String userId) =>
+  Stream<VaultsSnapshot> watchUserVaults(String userId) =>
       _controller.stream;
 
   @override
@@ -177,7 +218,10 @@ class _FakeVaultRepository implements VaultRepository {
     );
   }
 
-  void emit(List<VaultEntity> vaults) => _controller.add(vaults);
+  void emit(List<VaultEntity> vaults, {bool fromCache = false}) =>
+      _controller.add(VaultsSnapshot(vaults: vaults, fromCache: fromCache));
+
+  void emitError(Object error) => _controller.addError(error);
 
   Future<void> dispose() => _controller.close();
 }

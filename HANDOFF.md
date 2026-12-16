@@ -160,6 +160,12 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   recibir» editable cuando las cuentas son de monedas distintas.
 - **Perfil → Tasa del dólar**: pantalla para ver la tasa vigente, actualizarla,
   fijar una manual y volver a la de la API.
+- **Bóveda al iniciar sesión (2026-12-15)**: la lista de bóvedas ahora sabe si
+  viene de la caché (`VaultsSnapshot.fromCache`). Un vacío **de caché** (app
+  recién instalada / tras borrar datos) ya no muestra el onboarding: se sigue
+  cargando hasta la respuesta del servidor; un vacío del servidor sí es
+  onboarding. Un error de lectura muestra pantalla de error con «Reintentar»
+  (recrea el `VaultBloc`), y la pantalla de carga ofrece reintentar tras 6 s.
 - **Idioma (ES/EN) y moneda principal (2026-12-15)**: `AppSettings`
   (SharedPreferences) + `MaterialApp` con `flutter_localizations` (locale,
   supportedLocales y delegados de Material). Perfil → **Configuraciones de

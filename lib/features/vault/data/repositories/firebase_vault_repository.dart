@@ -15,15 +15,18 @@ class FirebaseVaultRepository implements VaultRepository {
   static const _inviteAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
   @override
-  Stream<List<VaultEntity>> watchUserVaults(String userId) {
+  Stream<VaultsSnapshot> watchUserVaults(String userId) {
     return _firestore
         .collection('vaults')
         .where('memberIds', arrayContains: userId)
-        .snapshots()
+        .snapshots(includeMetadataChanges: true)
         .map(
-          (snapshot) => snapshot.docs
-              .map((doc) => _fromDocument(doc))
-              .toList(growable: false),
+          (snapshot) => VaultsSnapshot(
+            vaults: snapshot.docs
+                .map((doc) => _fromDocument(doc))
+                .toList(growable: false),
+            fromCache: snapshot.metadata.isFromCache,
+          ),
         );
   }
 
