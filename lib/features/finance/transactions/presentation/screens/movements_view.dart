@@ -26,8 +26,22 @@ import 'package:intl/intl.dart';
 ///
 /// Al eliminar una transferencia, el datasource revierte el monto que se había
 /// descontado de la cuenta de origen y el que se había sumado a la de destino.
-class MovementsView extends StatelessWidget {
+class MovementsView extends StatefulWidget {
   const MovementsView({super.key});
+
+  @override
+  State<MovementsView> createState() => _MovementsViewState();
+}
+
+enum _DatePreset { all, today, last7, thisMonth, lastMonth, custom }
+
+class _MovementsViewState extends State<MovementsView> {
+  /// Filtro por categoría; `null` = todas.
+  CategoryEntity? _categoryFilter;
+
+  /// Filtro por fechas: días de inicio y fin, ambos incluidos; `null` = todas.
+  DateTimeRange? _dateFilter;
+  _DatePreset _datePreset = _DatePreset.all;
 
   @override
   Widget build(BuildContext context) {
@@ -69,11 +83,12 @@ class MovementsView extends StatelessWidget {
             }
           },
           builder: (context, state) {
+            final filtered = _applyFilters(state.transactions);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildHeader(context, state),
-                Expanded(child: _buildBody(context, state)),
+                _buildHeader(context, state, filtered),
+                Expanded(child: _buildBody(context, state, filtered)),
               ],
             );
           },
@@ -82,7 +97,11 @@ class MovementsView extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context, TransactionState state) {
+  Widget _buildHeader(
+    BuildContext context,
+    TransactionState state,
+    List<TransactionEntity> filtered,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
       child: Column(
@@ -125,7 +144,8 @@ class MovementsView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          _buildSummary(state.transactions),
+          _buildSummary(filtered),
+          _buildFilterBar(context),
         ],
       ),
     );
@@ -174,7 +194,11 @@ class MovementsView extends StatelessWidget {
     );
   }
 
-  Widget _buildBody(BuildContext context, TransactionState state) {
+  Widget _buildBody(
+    BuildContext context,
+    TransactionState state,
+    List<TransactionEntity> filtered,
+  ) {
     if (state.isLoading && state.transactions.isEmpty) {
       return const Center(
         child: CircularProgressIndicator(color: Color(0xFF9333EA)),
@@ -218,6 +242,54 @@ class MovementsView extends StatelessWidget {
       );
     }
 
+    if (filtered.isEmpty) {
+      return RefreshIndicator(
+        color: const Color(0xFF9333EA),
+        onRefresh: () async {
+          context.read<TransactionBloc>().add(const LoadTransactionsEvent());
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(24),
+          children: [
+            const SizedBox(height: 60),
+            Icon(TablerIcons.filter, size: 64, color: Colors.grey[300]),
+            const SizedBox(height: 16),
+            Text(
+              'Sin movimientos con estos filtros',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.quicksand(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey[500],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Prueba con otra categoría o rango de fechas.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.quicksand(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey[400],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: TextButton.icon(
+                onPressed: _clearFilters,
+                icon: const Icon(TablerIcons.filter_off, size: 16),
+                label: Text(
+                  L10n.t('Limpiar filtros'),
+                  style: GoogleFonts.quicksand(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return RefreshIndicator(
       color: const Color(0xFF9333EA),
       onRefresh: () async {
@@ -226,11 +298,198 @@ class MovementsView extends StatelessWidget {
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        itemCount: state.transactions.length,
+        itemCount: filtered.length,
         itemBuilder: (context, index) {
-          final transaction = state.transactions[index];
+          final transaction = filtered[index];
           return _TransactionTile(transaction: transaction);
         },
+      ),
+    );
+  }
+
+  // ── Filtros ──────────────────────────────────────────────────────────────
+
+  bool _matchesCategory(TransactionEntity transaction, CategoryEntity category) {
+    String? categoryId;
+    if (transaction is ExpenseEntity) {
+      categoryId = transaction.categoryId;
+    } else if (transaction is IncomeEntity) {
+      categoryId = transaction.categoryId;
+    }
+    if (categoryId == null || categoryId.isEmpty) return false;
+    return categoryId == category.id || categoryId == category.remoteId;
+  }
+
+  List<TransactionEntity> _applyFilters(List<TransactionEntity> transactions) {
+    final category = _categoryFilter;
+    final range = _dateFilter;
+    if (category == null && range == null) return transactions;
+
+    DateTime dayOf(DateTime date) => DateTime(date.year, date.month, date.day);
+    final start = range == null ? null : dayOf(range.start);
+    final end = range == null ? null : dayOf(range.end);
+
+    return transactions.where((transaction) {
+      if (category != null && !_matchesCategory(transaction, category)) {
+        return false;
+      }
+      if (start != null && end != null) {
+        final day = dayOf(transaction.date);
+        if (day.isBefore(start) || day.isAfter(end)) return false;
+      }
+      return true;
+    }).toList(growable: false);
+  }
+
+  DateTimeRange? _rangeFor(_DatePreset preset) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    switch (preset) {
+      case _DatePreset.all:
+        return null;
+      case _DatePreset.today:
+        return DateTimeRange(start: today, end: today);
+      case _DatePreset.last7:
+        return DateTimeRange(
+          start: today.subtract(const Duration(days: 6)),
+          end: today,
+        );
+      case _DatePreset.thisMonth:
+        return DateTimeRange(
+          start: DateTime(now.year, now.month, 1),
+          end: DateTime(now.year, now.month + 1, 0),
+        );
+      case _DatePreset.lastMonth:
+        return DateTimeRange(
+          start: DateTime(now.year, now.month - 1, 1),
+          end: DateTime(now.year, now.month, 0),
+        );
+      case _DatePreset.custom:
+        return _dateFilter;
+    }
+  }
+
+  String _dateLabel() {
+    final range = _dateFilter;
+    if (range == null) return L10n.t('Fecha');
+    switch (_datePreset) {
+      case _DatePreset.all:
+        return L10n.t('Fecha');
+      case _DatePreset.today:
+        return L10n.t('Hoy');
+      case _DatePreset.last7:
+        return L10n.t('Últimos 7 días');
+      case _DatePreset.thisMonth:
+        return L10n.t('Este mes');
+      case _DatePreset.lastMonth:
+        return L10n.t('Mes pasado');
+      case _DatePreset.custom:
+        final format = DateFormat('dd/MM/yy');
+        return '${format.format(range.start)} – ${format.format(range.end)}';
+    }
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _categoryFilter = null;
+      _dateFilter = null;
+      _datePreset = _DatePreset.all;
+    });
+  }
+
+  Future<void> _pickCategory(BuildContext context) async {
+    final categories = context.read<CategoryBloc>().state.categories;
+    final pick = await showModalBottomSheet<_CategoryFilterPick>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => _CategoryFilterSheet(
+        categories: categories,
+        selectedId: _categoryFilter?.remoteId.isNotEmpty == true
+            ? _categoryFilter!.remoteId
+            : _categoryFilter?.id,
+      ),
+    );
+    if (pick == null) return;
+    setState(() => _categoryFilter = pick.category);
+  }
+
+  Future<void> _pickDate(BuildContext context) async {
+    final choice = await showModalBottomSheet<_DatePreset>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _DateFilterSheet(
+        selected: _datePreset,
+        labels: {
+          _DatePreset.all: L10n.t('Todas las fechas'),
+          _DatePreset.today: L10n.t('Hoy'),
+          _DatePreset.last7: L10n.t('Últimos 7 días'),
+          _DatePreset.thisMonth: L10n.t('Este mes'),
+          _DatePreset.lastMonth: L10n.t('Mes pasado'),
+          _DatePreset.custom: L10n.t('Rango personalizado…'),
+        },
+      ),
+    );
+    if (choice == null) return;
+    if (choice == _DatePreset.custom) {
+      final now = DateTime.now();
+      final range = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(2020),
+        lastDate: DateTime(now.year + 1, 12, 31),
+        initialDateRange: _dateFilter,
+        helpText: L10n.t('Elige el rango de fechas'),
+        cancelText: L10n.t('Cancelar'),
+        confirmText: L10n.t('Aceptar'),
+        saveText: L10n.t('Aceptar'),
+      );
+      if (range == null || !mounted) return;
+      setState(() {
+        _dateFilter = range;
+        _datePreset = _DatePreset.custom;
+      });
+      return;
+    }
+    setState(() {
+      _datePreset = choice;
+      _dateFilter = _rangeFor(choice);
+    });
+  }
+
+  Widget _buildFilterBar(BuildContext context) {
+    final hasFilters = _categoryFilter != null || _dateFilter != null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _FilterChipButton(
+            icon: TablerIcons.category,
+            label: _categoryFilter?.name ?? L10n.t('Categoría'),
+            active: _categoryFilter != null,
+            onTap: () => _pickCategory(context),
+          ),
+          _FilterChipButton(
+            icon: TablerIcons.calendar,
+            label: _dateLabel(),
+            active: _dateFilter != null,
+            onTap: () => _pickDate(context),
+          ),
+          if (hasFilters)
+            TextButton.icon(
+              onPressed: _clearFilters,
+              icon: const Icon(TablerIcons.filter_off, size: 15),
+              label: Text(
+                L10n.t('Limpiar filtros'),
+                style: GoogleFonts.quicksand(fontWeight: FontWeight.bold),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF9333EA),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -489,4 +748,281 @@ class _TransactionDisplayData {
     required this.color,
     required this.icon,
   });
+}
+
+
+class _CategoryFilterPick {
+  final CategoryEntity? category;
+
+  const _CategoryFilterPick(this.category);
+}
+
+class _FilterChipButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _FilterChipButton({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final purple = const Color(0xFF9333EA);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: active ? purple.withValues(alpha: 0.1) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: active ? purple : const Color(0xFFE5E7EB),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: active ? purple : Colors.grey[500]),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.quicksand(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: active ? purple : Colors.grey[600],
+                ),
+              ),
+            ),
+            if (active) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.close_rounded, size: 13, color: purple),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DateFilterSheet extends StatelessWidget {
+  final _DatePreset selected;
+  final Map<_DatePreset, String> labels;
+
+  const _DateFilterSheet({required this.selected, required this.labels});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+      decoration: const BoxDecoration(
+        color: Color(0xFFFDFBFF),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            L10n.t('Filtrar por fecha'),
+            style: GoogleFonts.quicksand(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF1F2937),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final preset in _DatePreset.values)
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).pop(preset),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                child: Row(
+                  children: [
+                    Icon(
+                      preset == selected
+                          ? TablerIcons.circle_check
+                          : TablerIcons.circle,
+                      size: 20,
+                      color: preset == selected
+                          ? const Color(0xFF9333EA)
+                          : Colors.grey[400],
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      labels[preset] ?? '',
+                      style: GoogleFonts.quicksand(
+                        fontSize: 14,
+                        fontWeight: preset == selected
+                            ? FontWeight.bold
+                            : FontWeight.w600,
+                        color: const Color(0xFF1F2937),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryFilterSheet extends StatelessWidget {
+  final List<CategoryEntity> categories;
+  final String? selectedId;
+
+  const _CategoryFilterSheet({
+    required this.categories,
+    required this.selectedId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+      decoration: const BoxDecoration(
+        color: Color(0xFFFDFBFB),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              L10n.t('Filtrar por categoría'),
+              style: GoogleFonts.quicksand(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF1F2937),
+              ),
+            ),
+            const SizedBox(height: 8),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () =>
+                  Navigator.of(context).pop(const _CategoryFilterPick(null)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                child: Row(
+                  children: [
+                    Icon(
+                      selectedId == null
+                          ? TablerIcons.circle_check
+                          : TablerIcons.circle,
+                      size: 20,
+                      color: selectedId == null
+                          ? const Color(0xFF9333EA)
+                          : Colors.grey[400],
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      L10n.t('Todas las categorías'),
+                      style: GoogleFonts.quicksand(
+                        fontSize: 14,
+                        fontWeight: selectedId == null
+                            ? FontWeight.bold
+                            : FontWeight.w600,
+                        color: const Color(0xFF1F2937),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 380),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: categories.length,
+                itemBuilder: (context, index) {
+                  final category = categories[index];
+                  final id = category.remoteId.isNotEmpty
+                      ? category.remoteId
+                      : category.id;
+                  final selected = id == selectedId;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pop(_CategoryFilterPick(category)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      child: Row(
+                        children: [
+                          Icon(
+                            selected
+                                ? TablerIcons.circle_check
+                                : TablerIcons.circle,
+                            size: 20,
+                            color: selected
+                                ? const Color(0xFF9333EA)
+                                : Colors.grey[400],
+                          ),
+                          const SizedBox(width: 12),
+                          Icon(
+                            category.icon,
+                            size: 18,
+                            color: category.color ?? const Color(0xFF9333EA),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              category.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.quicksand(
+                                fontSize: 14,
+                                fontWeight: selected
+                                    ? FontWeight.bold
+                                    : FontWeight.w600,
+                                color: const Color(0xFF1F2937),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

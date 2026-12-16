@@ -160,6 +160,14 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   recibir» editable cuando las cuentas son de monedas distintas.
 - **Perfil → Tasa del dólar**: pantalla para ver la tasa vigente, actualizarla,
   fijar una manual y volver a la de la API.
+- **Filtros en Movimientos (2026-12-15)**: chips de **Categoría** y **Fecha**
+  bajo el resumen. Categoría: hoja con todas las categorías (sinónimos por
+  id/remoteId); Fecha: Todas / Hoy / Últimos 7 días / Este mes / Mes pasado /
+  Rango personalizado (`showDateRangePicker`). Los chips muestran el filtro
+  activo con × y aparece «Limpiar filtros»; el resumen de Ingresos/Gastos se
+  calcula sobre lo filtrado y hay estado vacío «Sin movimientos con estos
+  filtros». Las transferencias no tienen categoría: con filtro de categoría no
+  aparecen. Prueba de widget en `test/movements_filter_test.dart`.
 - **Regla de Firestore de `vaults` (2026-12-15)**: `allow list` tenía un
   `resource.data.memberIds is list` que Firestore **no puede comprobar** en la
   consulta `memberIds array-contains uid`: la rechazaba con permission-denied
