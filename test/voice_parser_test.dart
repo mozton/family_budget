@@ -47,8 +47,12 @@ void main() {
   });
 
   test('monto compuesto con «con» y cifras decimales', () {
-    expect(parse('compré mil doscientos con cincuenta pesos en comida en Banco')
-        .amount, 1200.50);
+    expect(
+      parse(
+        'compré mil doscientos con cincuenta pesos en comida en Banco',
+      ).amount,
+      1200.50,
+    );
     expect(parse('gasté 50.50 en Comida en Banco').amount, 50.5);
     expect(parse('gasté 50,50 en Comida en Banco').amount, 50.5);
     expect(parse('gasté 2,000 pesos en Comida en Banco').amount, 2000);
@@ -111,7 +115,9 @@ void main() {
   });
 
   test('mezcla de gasto e ingreso se marca como duda', () {
-    final c = parse('gasté 50 en comida en Banco y recibí 20 de Salario en Banco');
+    final c = parse(
+      'gasté 50 en comida en Banco y recibí 20 de Salario en Banco',
+    );
     expect(c.doubts, contains('La frase mezcla gasto e ingreso.'));
     expect(c.confident, isFalse);
   });
