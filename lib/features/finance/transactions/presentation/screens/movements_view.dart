@@ -430,7 +430,7 @@ class _MovementsViewState extends State<MovementsView> {
         },
       ),
     );
-    if (choice == null || !mounted) return;
+    if (choice == null || !context.mounted) return;
     if (choice == _DatePreset.custom) {
       final now = DateTime.now();
       final range = await showDateRangePicker(
