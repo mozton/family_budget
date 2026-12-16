@@ -17,6 +17,7 @@ import 'package:family_budget/features/finance/transactions/presentation/bloc/tr
 import 'package:family_budget/features/finance/transactions/presentation/bloc/transaction_event.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:family_budget/core/l10n/app_text.dart';
+import 'package:family_budget/core/l10n/l10n.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -53,6 +54,35 @@ const List<String> _monthLabels = [
 ];
 
 const List<String> _weekdayLabels = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const List<String> _weekdayLabelsEn = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+enum _ChartRange { week, month, quarter }
+enum _ChartStyle { bars, line }
+
+List<String> _localizedWeekdayLabels() =>
+    AppSettings.instance.isEnglish ? _weekdayLabelsEn : _weekdayLabels;
+
+String _chartTitle(_ChartRange range) => switch (range) {
+  _ChartRange.week => L10n.t('Últimos 7 días'),
+  _ChartRange.month => L10n.t('Este mes'),
+  _ChartRange.quarter => L10n.t('Últimos 3 meses'),
+};
+
+String _chartEmptyMessage(_ChartRange range) => switch (range) {
+  _ChartRange.week => L10n.t('Sin movimientos en los últimos 7 días'),
+  _ChartRange.month => L10n.t('Sin movimientos este mes'),
+  _ChartRange.quarter => L10n.t('Sin movimientos en los últimos 3 meses'),
+};
+
+/// Importe del movimiento en DOP (un movimiento en USD usa su tasa congelada)
+/// para que el gráfico sume en una sola unidad aunque mezcle monedas.
+double _txAmountInDop(TransactionEntity transaction) {
+  if (transaction.currency == Currencies.usd) {
+    return transaction.amount *
+        (transaction.fxRate > 1 ? transaction.fxRate : 1.0);
+  }
+  return transaction.amount;
+}
 
 final NumberFormat _moneyFormat = NumberFormat('#,##0.00', 'en_US');
 
@@ -69,10 +99,41 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Tasa USD→DOP vigente (`null` mientras carga o si no hay red todavía).
   double? _usdToDop;
 
+  _ChartRange _chartRange = _ChartRange.week;
+  _ChartStyle _chartStyle = _ChartStyle.bars;
+
   @override
   void initState() {
     super.initState();
+    _chartRange = switch (AppSettings.instance.dashboardRange) {
+      'month' => _ChartRange.month,
+      'quarter' => _ChartRange.quarter,
+      _ => _ChartRange.week,
+    };
+    _chartStyle = AppSettings.instance.dashboardChart == 'line'
+        ? _ChartStyle.line
+        : _ChartStyle.bars;
     _loadRate();
+  }
+
+  Future<void> _openChartSettings() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ChartSettingsSheet(
+        initialRange: _chartRange,
+        initialStyle: _chartStyle,
+        onChanged: (range, style) {
+          if (!mounted) return;
+          setState(() {
+            _chartRange = range;
+            _chartStyle = style;
+          });
+          AppSettings.instance.setDashboardRange(range.name);
+          AppSettings.instance.setDashboardChart(style.name);
+        },
+      ),
+    );
   }
 
   Future<void> _loadRate({bool force = false}) async {
@@ -185,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
           .toList(),
       categories,
     );
-    final weekDays = _buildWeekDays(transactions, now);
+    final chartDays = _buildChartData(transactions, now, _chartRange);
     final recentTransactions = transactions.take(5).toList();
 
     // Moneda principal (Perfil → Configuraciones de cuenta): los totales se
@@ -247,7 +308,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 currency: displayCurrency,
               ),
               const SizedBox(height: 20),
-              _buildWeekCard(weekDays),
+              _buildWeekCard(chartDays),
               const SizedBox(height: 26),
               _buildRecentHeader(context),
               const SizedBox(height: 12),
@@ -501,27 +562,48 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
+              // El título es un botón: abre la configuración del gráfico
+              // (periodo y tipo).
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Últimos 7 días',
-                      style: GoogleFonts.quicksand(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF374151),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _openChartSettings,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _chartTitle(_chartRange),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.quicksand(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF374151),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            TablerIcons.adjustments_horizontal,
+                            size: 15,
+                            color: Colors.grey[400],
+                          ),
+                        ],
                       ),
-                    ),
-                    Text(
-                      'Ingresos vs. gastos',
-                      style: GoogleFonts.quicksand(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey[400],
+                      Text(
+                        'Ingresos vs. gastos',
+                        style: GoogleFonts.quicksand(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey[400],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const _LegendDot(color: _incomeGreen, label: 'Ingresos'),
@@ -531,11 +613,15 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 18),
           if (hasData)
-            _WeeklyBarChart(days: days)
+            _chartStyle == _ChartStyle.line
+                ? _WeeklyLineChart(days: days)
+                : _WeeklyBarChart(days: days)
           else
             _EmptyChart(
-              icon: TablerIcons.chart_bar,
-              message: 'Sin movimientos en los últimos 7 días',
+              icon: _chartStyle == _ChartStyle.line
+                  ? TablerIcons.chart_line
+                  : TablerIcons.chart_bar,
+              message: _chartEmptyMessage(_chartRange),
             ),
           const SizedBox(height: 14),
           Row(
@@ -1319,46 +1405,65 @@ class _WeeklyBarChart extends StatelessWidget {
 
     return SizedBox(
       height: 150,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: days.map((day) {
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final perDay = days.isEmpty
+              ? 0.0
+              : constraints.maxWidth / days.length;
+          // Con 31 días (vista del mes) las barras se adelgazan para que
+          // quepan las dos series; con 7 o 3 días se ven como siempre.
+          final dense = perDay < 18;
+          final padding = dense ? 1.0 : 2.0;
+          final gap = dense ? 1.0 : 3.0;
+          final barWidth = ((perDay - padding * 2 - gap) / 2).clamp(1.0, 8.0);
+          final labelSize = dense ? 7.0 : 9.0;
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: days.map((day) {
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: padding),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      _ChartBar(
-                        value: day.income,
-                        maxValue: chartMax,
-                        color: _incomeGreen,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          _ChartBar(
+                            value: day.income,
+                            maxValue: chartMax,
+                            color: _incomeGreen,
+                            width: barWidth,
+                          ),
+                          SizedBox(width: gap),
+                          _ChartBar(
+                            value: day.expense,
+                            maxValue: chartMax,
+                            color: _expenseRed,
+                            width: barWidth,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 3),
-                      _ChartBar(
-                        value: day.expense,
-                        maxValue: chartMax,
-                        color: _expenseRed,
+                      const SizedBox(height: 6),
+                      Text(
+                        day.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: GoogleFonts.quicksand(
+                          fontSize: labelSize,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[400],
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    day.label,
-                    style: GoogleFonts.quicksand(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey[400],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            }).toList(),
           );
-        }).toList(),
+        },
       ),
     );
   }
@@ -1368,11 +1473,13 @@ class _ChartBar extends StatelessWidget {
   final double value;
   final double maxValue;
   final Color color;
+  final double width;
 
   const _ChartBar({
     required this.value,
     required this.maxValue,
     required this.color,
+    this.width = 8,
   });
 
   @override
@@ -1382,7 +1489,7 @@ class _ChartBar extends StatelessWidget {
     final height = value <= 0 ? 0.0 : maxBarHeight * factor;
 
     return Container(
-      width: 8,
+      width: width,
       height: height,
       decoration: BoxDecoration(
         color: color,
@@ -1616,20 +1723,84 @@ List<_DayChartData> _buildWeekDays(
 
     for (final transaction in transactions) {
       if (!_isSameDay(transaction.date, date)) continue;
+      final amount = _txAmountInDop(transaction);
       if (transaction is IncomeEntity) {
-        income += transaction.amount;
+        income += amount;
       } else if (transaction is ExpenseEntity) {
-        expense += transaction.amount;
+        expense += amount;
       }
     }
 
     return _DayChartData(
       date: date,
-      label: _weekdayLabels[date.weekday - 1],
+      label: _localizedWeekdayLabels()[date.weekday - 1],
       income: income,
       expense: expense,
     );
   });
+}
+
+/// Buckets del gráfico según el periodo elegido:
+/// - semana: 7 días (uno por día),
+/// - mes: todos los días del mes actual (etiqueta cada 5 días),
+/// - últimos 3 meses: 3 buckets mensuales.
+List<_DayChartData> _buildChartData(
+  List<TransactionEntity> transactions,
+  DateTime now,
+  _ChartRange range,
+) {
+  switch (range) {
+    case _ChartRange.week:
+      return _buildWeekDays(transactions, now);
+    case _ChartRange.month:
+      final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+      return List.generate(daysInMonth, (index) {
+        final day = index + 1;
+        final date = DateTime(now.year, now.month, day);
+        double income = 0;
+        double expense = 0;
+        for (final transaction in transactions) {
+          if (!_isSameDay(transaction.date, date)) continue;
+          final amount = _txAmountInDop(transaction);
+          if (transaction is IncomeEntity) {
+            income += amount;
+          } else if (transaction is ExpenseEntity) {
+            expense += amount;
+          }
+        }
+        final label = (day == 1 || day % 5 == 0) ? '$day' : '';
+        return _DayChartData(
+          date: date,
+          label: label,
+          income: income,
+          expense: expense,
+        );
+      });
+    case _ChartRange.quarter:
+      return List.generate(3, (index) {
+        final monthDate = DateTime(now.year, now.month - 2 + index, 1);
+        double income = 0;
+        double expense = 0;
+        for (final transaction in transactions) {
+          if (transaction.date.year != monthDate.year ||
+              transaction.date.month != monthDate.month) {
+            continue;
+          }
+          final amount = _txAmountInDop(transaction);
+          if (transaction is IncomeEntity) {
+            income += amount;
+          } else if (transaction is ExpenseEntity) {
+            expense += amount;
+          }
+        }
+        return _DayChartData(
+          date: monthDate,
+          label: _monthLabels[monthDate.month - 1],
+          income: income,
+          expense: expense,
+        );
+      });
+  }
 }
 
 _ResolvedMovement _resolveMovement(
@@ -1713,4 +1884,326 @@ String _relativeDate(DateTime date) {
   if (difference == 0) return 'Hoy';
   if (difference == 1) return 'Ayer';
   return DateFormat('dd/MM').format(date);
+}
+
+
+/// Gráfico de líneas (ingresos y gastos por bucket) para la alternativa a las
+/// columnas.
+class _WeeklyLineChart extends StatelessWidget {
+  final List<_DayChartData> days;
+
+  const _WeeklyLineChart({required this.days});
+
+  @override
+  Widget build(BuildContext context) {
+    final dense = days.length > 10;
+    return SizedBox(
+      height: 150,
+      child: Column(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _LineChartPainter(days: days),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 12,
+            child: Row(
+              children: days
+                  .map(
+                    (day) => Expanded(
+                      child: Text(
+                        day.label,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: GoogleFonts.quicksand(
+                          fontSize: dense ? 7 : 9,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[400],
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LineChartPainter extends CustomPainter {
+  final List<_DayChartData> days;
+
+  const _LineChartPainter({required this.days});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (days.isEmpty) return;
+    final maxValue = days.fold<double>(
+      0,
+      (max, day) => math.max(max, math.max(day.income, day.expense)),
+    );
+    final chartMax = maxValue <= 0 ? 1.0 : maxValue;
+    const topPad = 6.0;
+    final bottom = size.height - 6;
+    final chartHeight = bottom - topPad;
+
+    double xAt(int index) {
+      if (days.length == 1) return size.width / 2;
+      return (size.width / (days.length - 1)) * index;
+    }
+
+    double yAt(double value) =>
+        bottom - (value / chartMax).clamp(0.0, 1.0) * chartHeight;
+
+    void drawSeries(double Function(_DayChartData) value, Color color) {
+      final linePaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      final dotPaint = Paint()..color = color;
+      final path = Path();
+      for (var index = 0; index < days.length; index++) {
+        final point = Offset(xAt(index), yAt(value(days[index])));
+        if (index == 0) {
+          path.moveTo(point.dx, point.dy);
+        } else {
+          path.lineTo(point.dx, point.dy);
+        }
+      }
+      canvas.drawPath(path, linePaint);
+      if (days.length <= 8) {
+        for (var index = 0; index < days.length; index++) {
+          final point = Offset(xAt(index), yAt(value(days[index])));
+          canvas.drawCircle(point, 2.2, dotPaint);
+        }
+      }
+    }
+
+    drawSeries((day) => day.income, _incomeGreen);
+    drawSeries((day) => day.expense, _expenseRed);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LineChartPainter oldDelegate) =>
+      oldDelegate.days != days;
+}
+
+/// Hoja para elegir el periodo y el tipo del gráfico de Inicio.
+class _ChartSettingsSheet extends StatefulWidget {
+  final _ChartRange initialRange;
+  final _ChartStyle initialStyle;
+  final void Function(_ChartRange range, _ChartStyle style) onChanged;
+
+  const _ChartSettingsSheet({
+    required this.initialRange,
+    required this.initialStyle,
+    required this.onChanged,
+  });
+
+  @override
+  State<_ChartSettingsSheet> createState() => _ChartSettingsSheetState();
+}
+
+class _ChartSettingsSheetState extends State<_ChartSettingsSheet> {
+  late _ChartRange _range = widget.initialRange;
+  late _ChartStyle _style = widget.initialStyle;
+
+  void _apply() {
+    widget.onChanged(_range, _style);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+      decoration: const BoxDecoration(
+        color: Color(0xFFFDFBFF),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            L10n.t('Configurar gráfico'),
+            style: GoogleFonts.quicksand(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF1F2937),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            L10n.t('Periodo'),
+            style: GoogleFonts.quicksand(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[500],
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _ChartOptionChip(
+                label: L10n.t('Últimos 7 días'),
+                selected: _range == _ChartRange.week,
+                onTap: () {
+                  _range = _ChartRange.week;
+                  _apply();
+                },
+              ),
+              _ChartOptionChip(
+                label: L10n.t('Este mes'),
+                selected: _range == _ChartRange.month,
+                onTap: () {
+                  _range = _ChartRange.month;
+                  _apply();
+                },
+              ),
+              _ChartOptionChip(
+                label: L10n.t('Últimos 3 meses'),
+                selected: _range == _ChartRange.quarter,
+                onTap: () {
+                  _range = _ChartRange.quarter;
+                  _apply();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text(
+            L10n.t('Tipo de gráfico'),
+            style: GoogleFonts.quicksand(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey[500],
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _ChartOptionChip(
+                  icon: TablerIcons.chart_bar,
+                  label: L10n.t('Barras'),
+                  selected: _style == _ChartStyle.bars,
+                  onTap: () {
+                    _style = _ChartStyle.bars;
+                    _apply();
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ChartOptionChip(
+                  icon: TablerIcons.chart_line,
+                  label: L10n.t('Línea'),
+                  selected: _style == _ChartStyle.line,
+                  onTap: () {
+                    _style = _ChartStyle.line;
+                    _apply();
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF9333EA),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                L10n.t('Listo'),
+                style: GoogleFonts.quicksand(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChartOptionChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  const _ChartOptionChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const purple = Color(0xFF9333EA);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? purple.withValues(alpha: 0.1) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? purple : const Color(0xFFE5E7EB),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: selected ? purple : Colors.grey[500]),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: GoogleFonts.quicksand(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: selected ? purple : Colors.grey[600],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

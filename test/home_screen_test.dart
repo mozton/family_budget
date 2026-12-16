@@ -1,3 +1,4 @@
+import 'package:family_budget/core/settings/app_settings.dart';
 import 'package:family_budget/features/finance/accounts/domain/entities/account_entity.dart';
 import 'package:family_budget/features/finance/accounts/domain/repositories/account_repository.dart';
 import 'package:family_budget/features/finance/accounts/domain/usecases/delete_account.dart';
@@ -34,6 +35,7 @@ import 'package:family_budget/features/finance/transactions/presentation/screens
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 void main() {
@@ -109,6 +111,50 @@ void main() {
 
     await tester.drag(find.byType(ListView), const Offset(0, -700));
     await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('el título del gráfico abre la configuración de periodo y tipo', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final harness = _HomeHarness();
+    await tester.pumpWidget(harness.build());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // La tarjeta del gráfico está más abajo en la pantalla.
+    await tester.drag(find.byType(ListView), const Offset(0, -450));
+    await tester.pumpAndSettle();
+
+    // Por ahora el gráfico es de 7 días con barras.
+    expect(find.text('Últimos 7 días'), findsOneWidget);
+
+    // El título es un botón: abre la hoja de configuración.
+    await tester.tap(find.text('Últimos 7 días'));
+    await tester.pumpAndSettle();
+    expect(find.text('Configurar gráfico'), findsOneWidget);
+
+    await tester.tap(find.text('Este mes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Línea'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Este mes'), findsOneWidget);
+    expect(find.text('Últimos 7 días'), findsNothing);
+    expect(AppSettings.instance.dashboardRange, 'month');
+    expect(AppSettings.instance.dashboardChart, 'line');
+
+    // Se guardó en el dispositivo.
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('dashboard_range'), 'month');
+    expect(prefs.getString('dashboard_chart'), 'line');
+
+    // Se deja como estaba para no afectar a otras pruebas.
+    await AppSettings.instance.setDashboardRange('week');
+    await AppSettings.instance.setDashboardChart('bars');
     expect(tester.takeException(), isNull);
   });
 }

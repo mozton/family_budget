@@ -160,6 +160,15 @@ Detalle completo en **`docs/MONEDAS.md`**. Resumen:
   recibir» editable cuando las cuentas son de monedas distintas.
 - **Perfil → Tasa del dólar**: pantalla para ver la tasa vigente, actualizarla,
   fijar una manual y volver a la de la API.
+- **Gráfico de Inicio configurable (2026-12-15)**: el título de la tarjeta
+  («Últimos 7 días») es un botón que abre una hoja con **Periodo** (Últimos 7
+  días / Este mes / Últimos 3 meses) y **Tipo de gráfico** (Barras / Línea);
+  se guarda en `AppSettings` (`dashboard_range`, `dashboard_chart`). La vista
+  del mes usa buckets diarios (etiquetas cada 5 días) y la de 3 meses buckets
+  mensuales. Barras con ancho adaptativo y gráfico de líneas con
+  `CustomPainter`. Las sumas del gráfico convierten USD a DOP con la tasa
+  congelada del movimiento; las etiquetas de día de la semana cambian con el
+  idioma. Prueba en `test/home_screen_test.dart`.
 - **Filtros en Movimientos (2026-12-15)**: chips de **Categoría** y **Fecha**
   bajo el resumen. Categoría: hoja con todas las categorías (sinónimos por
   id/remoteId); Fecha: Todas / Hoy / Últimos 7 días / Este mes / Mes pasado /

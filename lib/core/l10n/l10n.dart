@@ -340,4 +340,15 @@ const Map<String, String> _en = {
   'Prueba con otra categoría o rango de fechas.': 'Try another category or date range.',
   'Limpiar filtros': 'Clear filters',
   'Elige el rango de fechas': 'Choose the date range',
+
+  'Últimos 3 meses': 'Last 3 months',
+  'Configurar gráfico': 'Chart settings',
+  'Periodo': 'Period',
+  'Tipo de gráfico': 'Chart type',
+  'Barras': 'Bars',
+  'Línea': 'Line',
+  'Listo': 'Done',
+  'Sin movimientos en los últimos 7 días': 'No transactions in the last 7 days',
+  'Sin movimientos este mes': 'No transactions this month',
+  'Sin movimientos en los últimos 3 meses': 'No transactions in the last 3 months',
 };
